@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -210,7 +210,9 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
+    reset,
+    getValues,
+    formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -234,6 +236,52 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       meta_domain_verification: loja.meta_domain_verification ?? '',
     },
   })
+
+  // ── Alterações não salvas (Fase E) ──────────────────────────────────────
+  // Barra "Salvar alterações" fixa embaixo quando algo mudou, com Desfazer, e
+  // aviso ao sair da tela sem salvar (antes o único botão ficava no fim da
+  // página, depois da galeria).
+  const imagensSalvas = useRef({
+    favicon: loja.favicon_url ?? '',
+    hero: loja.imagens_landing?.hero ?? '',
+    secoes: JSON.stringify(loja.imagens_landing?.secoes ?? {}),
+    galeria: JSON.stringify(loja.imagens_landing?.galeria ?? []),
+  })
+  const imagensMudaram =
+    faviconUrl !== imagensSalvas.current.favicon ||
+    heroUrl !== imagensSalvas.current.hero ||
+    JSON.stringify(secoesUrls) !== imagensSalvas.current.secoes ||
+    JSON.stringify(galeriaUrls) !== imagensSalvas.current.galeria
+  const temAlteracao = isDirty || imagensMudaram
+
+  function desfazer() {
+    reset()
+    setFaviconUrl(imagensSalvas.current.favicon)
+    setHeroUrl(imagensSalvas.current.hero)
+    setSecoesUrls(JSON.parse(imagensSalvas.current.secoes))
+    setGaleriaUrls(JSON.parse(imagensSalvas.current.galeria))
+    setErro('')
+  }
+
+  useEffect(() => {
+    if (!temAlteracao) return
+    const aoFechar = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    // Links internos do painel (menu, barra de baixo): pergunta antes de sair.
+    const aoClicar = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.href.includes('#')) return
+      if (!window.confirm('Você alterou as configurações e não salvou. Sair mesmo assim?')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', aoFechar)
+    document.addEventListener('click', aoClicar, true)
+    return () => {
+      window.removeEventListener('beforeunload', aoFechar)
+      document.removeEventListener('click', aoClicar, true)
+    }
+  }, [temAlteracao])
 
   // Favicon sobe como está (precisa manter transparência/PNG). As imagens da
   // home (hero/seções/galeria) passam pela mesma compressão das fotos de
@@ -338,6 +386,14 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
         favicon_url: faviconUrl || null,
       })
       setSalvoOk(true)
+      // Novo ponto de partida: o que acabou de ser salvo.
+      reset(getValues())
+      imagensSalvas.current = {
+        favicon: faviconUrl,
+        hero: heroUrl,
+        secoes: JSON.stringify(secoesUrls),
+        galeria: JSON.stringify(galeriaUrls),
+      }
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar configurações')
     } finally {
@@ -349,7 +405,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-w-3xl">
       {/* Dados da loja */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-dados" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-4">Dados da loja</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -444,7 +500,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       </div>
 
       {/* Google e Meta */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-google" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Google e Meta (verificação do site)</h2>
         <p className="text-[#9CA3AF] text-xs mb-4">
           Cole aqui o código (ou a tag &lt;meta&gt; inteira) que o Google Search Console e o Meta Business pedem para confirmar que o site é seu.
@@ -462,7 +518,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       </div>
 
       {/* Textos da ficha impressa */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-ficha" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Ficha impressa do veículo</h2>
         <p className="text-[#9CA3AF] text-xs mb-4">Textos que saem na ficha de todos os carros desta loja.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -478,7 +534,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       </div>
 
       {/* Favicon */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-favicon" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Favicon</h2>
         <p className="text-[#9CA3AF] text-xs mb-4">
           Ícone exibido na aba do navegador. Enquanto vazio, o logo da loja é usado no lugar (e o logo padrão, se nenhum dos dois estiver definido).
@@ -494,7 +550,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       </div>
 
       {/* Imagens da landing page */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-imagens" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Imagens da landing page</h2>
         <p className="text-[#9CA3AF] text-xs mb-4">
           Imagens usadas na home pública. Enquanto um slot estiver vazio, um placeholder genérico é exibido no lugar.
@@ -525,7 +581,7 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       </div>
 
       {/* Galeria da loja */}
-      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+      <div id="cfg-galeria" className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm scroll-mt-20">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Galeria da loja</h2>
         <p className="text-[#9CA3AF] text-xs mb-4">
           Fotos livres (showroom, fachada, equipe etc.) exibidas numa faixa no final da home pública. Arraste para reordenar. Vazia, a seção some do site — sem placeholder.
@@ -583,10 +639,41 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
         >
           {salvando ? 'Salvando...' : 'Salvar alterações'}
         </button>
-        {salvoOk && !salvando && (
+        {salvoOk && !salvando && !temAlteracao && (
           <span className="text-green-600 text-sm font-medium">✓ Salvo</span>
         )}
       </div>
+
+      {temAlteracao && (
+        <div
+          className="fixed left-0 right-0 md:left-64 z-30 bg-[#111] text-white shadow-[0_-4px_12px_rgba(0,0,0,0.15)]"
+          style={{ bottom: 'var(--barra-baixo, 0px)' }}
+        >
+          <div className="max-w-3xl px-4 md:px-8 py-2.5 flex items-center justify-between gap-3">
+            <p className="text-xs leading-tight">
+              Você alterou as configurações
+              <span className="block text-[#9CA3AF] text-[11px]">ainda não salvas</span>
+            </p>
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={desfazer}
+                disabled={salvando}
+                className="min-h-[40px] px-3 rounded-lg border border-[#4B5563] text-xs font-medium disabled:opacity-50"
+              >
+                Desfazer
+              </button>
+              <button
+                type="submit"
+                disabled={salvando || uploadingChave !== null || uploadingGaleria}
+                className="min-h-[40px] px-4 rounded-lg bg-[#F5C842] text-[#111] text-xs font-extrabold disabled:opacity-50"
+              >
+                {salvando ? 'Salvando...' : 'Salvar alterações'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   )
 }
