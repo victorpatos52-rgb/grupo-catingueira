@@ -5,7 +5,7 @@ import VeiculoFiltros from '@/components/veiculo/VeiculoFiltros'
 import { Car } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { buscarEstoque, POR_PAGINA_ESTOQUE, type FiltrosEstoque, type VeiculoCardDados } from '@/lib/dados-publicos'
+import { buscarEstoque, buscarMarcasDisponiveis, POR_PAGINA_ESTOQUE, type FiltrosEstoque, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 export async function generateMetadata() {
   const loja = await getLoja()
@@ -31,9 +31,14 @@ export default async function EstoquePage({
   // Lista com cache por loja + filtros + página (src/lib/dados-publicos.ts).
   let veiculos: VeiculoCardDados[] = []
   let total = 0
+  let marcas: string[] = []
   if (loja) {
     try {
-      const r = await buscarEstoque(loja.id, params, paginaPedida)
+      const [r, m] = await Promise.all([
+        buscarEstoque(loja.id, params, paginaPedida),
+        buscarMarcasDisponiveis(loja.id).catch(() => []),
+      ])
+      marcas = m.map(x => x.marca)
       veiculos = r.veiculos
       total = r.total
     } catch (err) {
@@ -86,7 +91,7 @@ export default async function EstoquePage({
           {/* Sidebar */}
           <aside className="w-full md:w-[240px] shrink-0 md:sticky md:top-[86px]">
             <Suspense>
-              <VeiculoFiltros />
+              <VeiculoFiltros marcas={marcas} />
             </Suspense>
           </aside>
 

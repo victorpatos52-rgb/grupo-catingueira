@@ -4,6 +4,7 @@ import { randomInt } from 'crypto'
 import { cookies, headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { revalidarLojaSite, revalidarVeiculosSite } from '@/lib/revalidar-site'
+import { normalizarMarca } from '@/lib/marcas'
 import { createClient } from '@supabase/supabase-js'
 import { ehPerfilTodasLojas, podeAcessarVendas, temAcessoLoja, usuarioTrabalhaNaLoja, type PerfilAcesso } from '@/lib/acesso'
 import { obterSessao } from '@/lib/sessao'
@@ -991,7 +992,7 @@ export async function criarVeiculo(payload: Omit<Veiculo, 'id' | 'created_at'>) 
   const supabase = adminSupabase()
   const { data, error } = await supabase
     .from('veiculos')
-    .insert(payload)
+    .insert({ ...payload, marca: normalizarMarca(payload.marca) })
     .select('id')
     .single()
   if (error) throw new Error(error.message)
@@ -1008,7 +1009,7 @@ export async function atualizarVeiculo(
   const supabase = adminSupabase()
   const { error } = await supabase
     .from('veiculos')
-    .update(payload)
+    .update({ ...payload, marca: normalizarMarca(payload.marca) })
     .eq('id', veiculoId)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
@@ -1024,7 +1025,7 @@ export async function atualizarDadosVeiculo(
   const supabase = adminSupabase()
   const { error } = await supabase
     .from('veiculos')
-    .update(payload)
+    .update({ ...payload, marca: normalizarMarca(payload.marca) })
     .eq('id', veiculoId)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')

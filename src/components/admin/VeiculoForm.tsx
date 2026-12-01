@@ -10,6 +10,7 @@ import { OPCIONAIS_PADRAO } from '@/lib/opcionais-padrao'
 import { useAdmin } from '@/contexts/AdminContext'
 import VinculoCatalogoOlx from '@/components/admin/VinculoCatalogoOlx'
 import GerenciadorFotos from '@/components/admin/GerenciadorFotos'
+import { MARCAS } from '@/lib/marcas'
 import type { Veiculo } from '@/types'
 
 const CONDICAO_LISTA: { valor: 'novo' | 'seminovo' | 'usado'; label: string }[] = [
@@ -293,7 +294,8 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className={labelClass}>Marca *</label>
-            <input {...register('marca')} className={campoCls(!!errors.marca)} placeholder="Ex: Toyota" />
+            <input {...register('marca')} list="lista-marcas" autoComplete="off" className={campoCls(!!errors.marca)} placeholder="Ex: Toyota" />
+            <datalist id="lista-marcas">{MARCAS.map(m => <option key={m} value={m} />)}</datalist>
             {errors.marca && <p className={errorClass}>{errors.marca.message}</p>}
           </div>
           <div>

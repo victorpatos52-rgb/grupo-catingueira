@@ -189,3 +189,26 @@ export function buscarSimilares(lojaId: string, veiculoId: string, marca: string
     { tags: [TAG_VEICULOS, tagVeiculos(lojaId), tagVeiculo(veiculoId)], revalidate: REVALIDATE_S }
   )()
 }
+
+/** Marcas com carro disponível na loja (para o filtro do estoque e da home). */
+export function buscarMarcasDisponiveis(lojaId: string): Promise<{ marca: string; total: number }[]> {
+  return unstable_cache(
+    async () => {
+      const { data, error } = await publicSupabase()
+        .from(VIEW_VEICULOS_PUBLICOS)
+        .select('marca')
+        .eq('loja_id', lojaId)
+      if (error) throw new Error(`[marcas] ${error.message}`)
+      const contagem = new Map<string, number>()
+      for (const r of (data ?? []) as { marca: string }[]) {
+        const m = (r.marca ?? '').trim()
+        if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1)
+      }
+      return [...contagem.entries()]
+        .map(([marca, total]) => ({ marca, total }))
+        .sort((a, b) => a.marca.localeCompare(b.marca, 'pt-BR'))
+    },
+    ['marcas-disponiveis', lojaId],
+    { tags: [TAG_VEICULOS, tagVeiculos(lojaId)], revalidate: REVALIDATE_S }
+  )()
+}

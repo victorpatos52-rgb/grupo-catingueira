@@ -4,10 +4,6 @@ import { useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { Sliders } from 'lucide-react'
 
-const MARCAS = [
-  'Chevrolet', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Jeep',
-  'Nissan', 'Renault', 'Toyota', 'Volkswagen', 'Outros',
-]
 
 const inputClass =
   'w-full bg-white border border-[#E5E5E5] rounded-lg px-3 py-2.5 text-sm text-[#1A1A1A] placeholder-[#AAA] focus:outline-none focus:border-[var(--cor-primaria)] transition-colors'
@@ -15,7 +11,9 @@ const inputClass =
 const labelClass =
   'block text-[10px] font-bold uppercase tracking-[0.15em] text-[#888] mb-1.5'
 
-export default function VeiculoFiltros() {
+// Marcas vêm do estoque da loja (só as que têm carro disponível) — antes era
+// uma lista fixa e "Outros" nunca encontrava nada.
+export default function VeiculoFiltros({ marcas = [] }: { marcas?: string[] }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -93,7 +91,7 @@ export default function VeiculoFiltros() {
             className={inputClass}
           >
             <option value="">Todas as marcas</option>
-            {MARCAS.map(m => (
+            {marcas.map(m => (
               <option key={m} value={m}>{m}</option>
             ))}
           </select>
