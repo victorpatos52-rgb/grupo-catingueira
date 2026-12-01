@@ -15,7 +15,7 @@ const LIMITE = 9
 
 interface Props {
   veiculos: VeiculoCardDados[]
-  loja: Pick<Loja, 'whatsapp'> & { logo_url?: string | null; favicon_url?: string | null }
+  loja: Pick<Loja, 'whatsapp'> & { logo_url?: string | null; favicon_url?: string | null; cor_primaria?: string | null }
   tema: 'escuro' | 'claro'
 }
 

@@ -4,7 +4,7 @@ import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
 import { formatarPreco } from '@/lib/utils'
 import { caminhoVeiculo } from '@/lib/seo'
-import { ehNovo } from '@/lib/selo-novo'
+import { corTextoSeloNovo, ehNovo } from '@/lib/selo-novo'
 import { getTenantLogoUrl } from '@/lib/tenant-assets'
 import type { Loja } from '@/types'
 import type { VeiculoCardDados } from '@/lib/dados-publicos'
@@ -15,7 +15,7 @@ import type { VeiculoCardDados } from '@/lib/dados-publicos'
 
 interface VeiculoCardProps {
   veiculo: VeiculoCardDados
-  loja: Pick<Loja, 'whatsapp'> & { logo_url?: string | null; favicon_url?: string | null }
+  loja: Pick<Loja, 'whatsapp'> & { logo_url?: string | null; favicon_url?: string | null; cor_primaria?: string | null }
   /** Atraso da animação de entrada, em segundos. */
   delay?: number
 }
@@ -59,7 +59,7 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={loja.favicon_url || getTenantLogoUrl({ logo_url: loja.logo_url ?? null })} alt="" className="w-[18px] h-[18px] object-contain" />
             </span>
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.15em]" style={{ color: 'var(--cor-primaria)' }}>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.15em]" style={{ color: corTextoSeloNovo(loja.cor_primaria) }}>
               Novo
             </span>
           </span>
