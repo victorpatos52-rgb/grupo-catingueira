@@ -28,6 +28,12 @@ const MODULO_LABEL: Record<Modulo, string> = {
   usuarios:   'Usuários',
 }
 
+// Módulos antigos gravados em alguns usuários (sem acento no banco).
+const ROTULO_EXTRA: Record<string, string> = { relatorios: 'Relatórios', configuracoes: 'Configurações' }
+function rotuloModulo(m: string) {
+  return MODULO_LABEL[m as Modulo] ?? ROTULO_EXTRA[m] ?? m
+}
+
 const MODULO_COR: Record<Modulo, string> = {
   dashboard:  'bg-blue-50 text-blue-700 border-blue-200',
   veiculos:   'bg-gray-100 text-gray-700 border-gray-200',
@@ -433,11 +439,90 @@ export default function UsuariosClient({ perfil, usuarios, lojas }: Props) {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+
+  // Menu de ações (Editar, Reset senha, Ativar/Desativar, Deletar) — o mesmo
+  // na tabela do PC e nos cards do celular.
+  function renderAcoes(u: UsuarioComEmail) {
+    return (
+                      <div className="flex flex-col gap-1">
+                        <div className="relative">
+                          <button
+                            onClick={() => setMenuAberto(v => v === u.id ? null : u.id)}
+                            aria-label="Ações"
+                            aria-haspopup="menu"
+                            aria-expanded={menuAberto === u.id}
+                            className="flex items-center justify-center w-11 h-11 rounded-lg border border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#F9FAFB] transition-colors text-[#6B7280]"
+                          >
+                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6h.01M12 12h.01M12 18h.01" />
+                            </svg>
+                          </button>
+                          {menuAberto === u.id && (
+                            <>
+                              <div className="fixed inset-0 z-10" onClick={() => setMenuAberto(null)} />
+                              <div className="absolute right-0 top-full mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-20 py-1 min-w-[170px] overflow-hidden">
+                                <button
+                                  onClick={() => abrirEditar(u)}
+                                  className="w-full text-left px-4 py-3 text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
+                                >
+                                  Editar
+                                </button>
+                                {u.id !== perfil.id && (
+                                  <>
+                                    <button
+                                      onClick={() => handleResetSenha(u.id)}
+                                      disabled={resetLoad === u.id}
+                                      className="w-full text-left px-4 py-3 text-sm text-[#374151] hover:bg-amber-50 hover:text-amber-700 transition-colors disabled:opacity-50"
+                                    >
+                                      {resetLoad === u.id ? 'Gerando...' : 'Reset senha'}
+                                    </button>
+                                    <button
+                                      onClick={() => handleToggleAtivo(u)}
+                                      disabled={toggleLoad === u.id}
+                                      className={`w-full text-left px-4 py-3 text-sm transition-colors disabled:opacity-50 ${
+                                        u.ativo
+                                          ? 'text-[#374151] hover:bg-red-50 hover:text-red-600'
+                                          : 'text-[#374151] hover:bg-green-50 hover:text-green-700'
+                                      }`}
+                                    >
+                                      {toggleLoad === u.id ? 'Salvando...' : u.ativo ? 'Desativar' : 'Ativar'}
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeletar(u)}
+                                      disabled={deleteLoad === u.id}
+                                      className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                                    >
+                                      {deleteLoad === u.id ? 'Deletando...' : 'Deletar'}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        {senhasReset[u.id] && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="text-amber-600 text-xs">Nova senha:</span>
+                            <code className="bg-amber-50 text-amber-700 text-xs px-1.5 py-0.5 rounded-lg border border-amber-200 font-mono">
+                              {senhasReset[u.id]}
+                            </code>
+                            <button
+                              onClick={() => navigator.clipboard.writeText(senhasReset[u.id])}
+                              className="text-amber-500 text-xs hover:underline"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+    )
+  }
+
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 md:p-8 pb-24 md:pb-8">
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="font-[family-name:var(--font-barlow-condensed)] text-3xl font-black uppercase text-[#111]">
             Usuários
@@ -451,7 +536,8 @@ export default function UsuariosClient({ perfil, usuarios, lojas }: Props) {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Criar usuário
+          <span className="sm:hidden">Novo</span>
+          <span className="hidden sm:inline">Criar usuário</span>
         </button>
       </div>
 
@@ -496,7 +582,43 @@ export default function UsuariosClient({ perfil, usuarios, lojas }: Props) {
         {usuarios.length === 0 ? (
           <p className="px-5 py-12 text-center text-[#9CA3AF] text-sm">Nenhum usuário cadastrado.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Celular (Fase E): um card por usuário, com o menu ⋯ à mão. */}
+          <ul className="md:hidden divide-y divide-[#F3F4F6]">
+            {usuarios.map(u => (
+              <li key={u.id} className="px-4 py-3 flex gap-3 items-start">
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 text-white shadow-sm"
+                  style={{ background: 'linear-gradient(135deg, #F5C842 0%, #F59E0B 100%)' }}
+                >
+                  {getIniciais(u.nome)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[#111] font-semibold text-sm">
+                      {u.nome}
+                      {u.id === perfil.id && <span className="ml-1 text-[#9CA3AF] text-[11px] font-normal">(você)</span>}
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold capitalize ${perfilBadge[u.perfil]}`}>{u.perfil}</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${u.ativo ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                      {u.ativo ? 'Ativo' : 'Inativo'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#6B7280] mt-1 truncate">{u.email || '—'}</p>
+                  <p className="text-xs text-[#374151] mt-0.5">
+                    🏬 {ehPerfilTodasLojas(u.perfil)
+                      ? 'Todas as lojas'
+                      : (u.lojas_acesso?.length ? u.lojas_acesso : [u.loja_id]).map(id => nomeLoja(id)).join(', ')}
+                  </p>
+                  <p className="text-[11px] text-[#9CA3AF] mt-0.5">
+                    Acesso: {(u.modulos_permitidos ?? []).length ? (u.modulos_permitidos ?? []).map(rotuloModulo).join(', ') : '—'}
+                  </p>
+                </div>
+                <div className="shrink-0">{renderAcoes(u)}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
@@ -577,7 +699,7 @@ export default function UsuariosClient({ perfil, usuarios, lojas }: Props) {
                               key={m}
                               className={`text-[10px] px-1.5 py-0.5 rounded-md border font-medium ${MODULO_COR[m as Modulo] ?? 'bg-gray-50 text-gray-600 border-gray-200'}`}
                             >
-                              {MODULO_LABEL[m as Modulo] ?? m}
+                              {rotuloModulo(m)}
                             </span>
                           ))
                         )}
@@ -598,83 +720,14 @@ export default function UsuariosClient({ perfil, usuarios, lojas }: Props) {
 
                     {/* Ações */}
                     <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1">
-                        <div className="relative">
-                          <button
-                            onClick={() => setMenuAberto(v => v === u.id ? null : u.id)}
-                            aria-label="Ações"
-                            aria-haspopup="menu"
-                            aria-expanded={menuAberto === u.id}
-                            className="flex items-center justify-center w-11 h-11 rounded-lg border border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#F9FAFB] transition-colors text-[#6B7280]"
-                          >
-                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6h.01M12 12h.01M12 18h.01" />
-                            </svg>
-                          </button>
-                          {menuAberto === u.id && (
-                            <>
-                              <div className="fixed inset-0 z-10" onClick={() => setMenuAberto(null)} />
-                              <div className="absolute right-0 top-full mt-1 bg-white border border-[#E5E7EB] rounded-xl shadow-lg z-20 py-1 min-w-[170px] overflow-hidden">
-                                <button
-                                  onClick={() => abrirEditar(u)}
-                                  className="w-full text-left px-4 py-3 text-sm text-[#374151] hover:bg-[#F9FAFB] transition-colors"
-                                >
-                                  Editar
-                                </button>
-                                {u.id !== perfil.id && (
-                                  <>
-                                    <button
-                                      onClick={() => handleResetSenha(u.id)}
-                                      disabled={resetLoad === u.id}
-                                      className="w-full text-left px-4 py-3 text-sm text-[#374151] hover:bg-amber-50 hover:text-amber-700 transition-colors disabled:opacity-50"
-                                    >
-                                      {resetLoad === u.id ? 'Gerando...' : 'Reset senha'}
-                                    </button>
-                                    <button
-                                      onClick={() => handleToggleAtivo(u)}
-                                      disabled={toggleLoad === u.id}
-                                      className={`w-full text-left px-4 py-3 text-sm transition-colors disabled:opacity-50 ${
-                                        u.ativo
-                                          ? 'text-[#374151] hover:bg-red-50 hover:text-red-600'
-                                          : 'text-[#374151] hover:bg-green-50 hover:text-green-700'
-                                      }`}
-                                    >
-                                      {toggleLoad === u.id ? 'Salvando...' : u.ativo ? 'Desativar' : 'Ativar'}
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeletar(u)}
-                                      disabled={deleteLoad === u.id}
-                                      className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
-                                    >
-                                      {deleteLoad === u.id ? 'Deletando...' : 'Deletar'}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        {senhasReset[u.id] && (
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="text-amber-600 text-xs">Nova senha:</span>
-                            <code className="bg-amber-50 text-amber-700 text-xs px-1.5 py-0.5 rounded-lg border border-amber-200 font-mono">
-                              {senhasReset[u.id]}
-                            </code>
-                            <button
-                              onClick={() => navigator.clipboard.writeText(senhasReset[u.id])}
-                              className="text-amber-500 text-xs hover:underline"
-                            >
-                              Copiar
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      {renderAcoes(u)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
