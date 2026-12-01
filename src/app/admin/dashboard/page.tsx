@@ -87,6 +87,8 @@ export default async function DashboardPage() {
       .select('id, comprador_nome, valor_liquido, data_venda, veiculo:veiculos(marca,modelo,ano)')
       .eq('loja_id', lojaId)
       .eq('status', 'finalizada')
+      // Pela data da venda (antes ia pela data de cadastro e saía fora de ordem).
+      .order('data_venda', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(5),
     // Só para pôr nome no vendedor_id das vendas do mês: sem filtro de loja,

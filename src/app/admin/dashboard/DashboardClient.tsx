@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import LembretesCard from './LembretesCard'
+import { useAdmin } from '@/contexts/AdminContext'
 import type { Veiculo, Lead, Lembrete } from '@/types'
 
 // ── Tipos exportados ──────────────────────────────────────────────────────────
@@ -43,6 +44,18 @@ function fmt(v: number) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
+/** Sem centavos, para caber nos quadros do topo. */
+function fmtInteiro(v: number) {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  disponivel: 'Disponível', reservado: 'Reservado', vendido: 'Vendido', manutencao: 'Manutenção',
+}
+const LEAD_LABEL: Record<string, string> = {
+  novo: 'Novo', contato_feito: 'Contato feito', negociando: 'Negociando', fechado: 'Fechado', perdido: 'Perdido',
+}
+
 function fmtData(s: string) {
   const [y, m, d] = s.split('T')[0].split('-')
   return `${d}/${m}/${y}`
@@ -56,10 +69,10 @@ function KpiCard({
   label: string; valor: string; sub: string; cor: string; bg: string
 }) {
   return (
-    <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
-      <p className="text-[#9CA3AF] text-xs font-semibold uppercase tracking-wider mb-1">{label}</p>
-      <p className="font-bold text-2xl mt-1" style={{ color: cor }}>{valor}</p>
-      <p className="text-[#9CA3AF] text-xs mt-1">{sub}</p>
+    <div className="bg-white border border-[#E5E7EB] rounded-xl px-3 py-2.5 md:p-5 shadow-sm min-w-0">
+      <p className="text-[#9CA3AF] text-[10px] md:text-xs font-semibold uppercase tracking-wider md:mb-1 truncate">{label}</p>
+      <p className="font-bold text-lg md:text-2xl md:mt-1 leading-tight truncate" style={{ color: cor }}>{valor}</p>
+      <p className="text-[#9CA3AF] text-[10px] md:text-xs md:mt-1 truncate">{sub}</p>
     </div>
   )
 }
@@ -104,28 +117,29 @@ export default function DashboardClient({
   ultimosVeiculos, ultimosLeads,
   lembretes,
 }: Props) {
+  const { loja } = useAdmin()
   const fechados = leadsPorStatus['fechado'] ?? 0
   const taxaConversao = totalLeads > 0 ? ((fechados / totalLeads) * 100).toFixed(1) : '0.0'
 
   return (
-    <div className="p-6 md:p-8 pb-24 md:pb-8 space-y-6">
+    <div className="p-4 md:p-8 pb-24 md:pb-8 space-y-5 md:space-y-6">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div>
         <h1 className="font-[family-name:var(--font-barlow-condensed)] text-3xl font-black uppercase text-[#111827]">
           Dashboard
         </h1>
-        <p className="text-[#6B7280] text-sm mt-1">Visão geral da sua loja</p>
+        <p className="text-[#6B7280] text-sm mt-1">Visão geral{loja?.nome ? ` · ${loja.nome}` : ' da sua loja'}</p>
       </div>
 
       {/* ── SEÇÃO 1 — KPIs ─────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-4">
         <KpiCard label="Em estoque"       valor={String(totalEstoque)}   sub="veículos disponíveis"      cor="#3B82F6" bg="#EFF6FF" />
         <KpiCard label="Vendidos no mês"  valor={String(vendidosMes)}    sub="este mês"                  cor="#16A34A" bg="#F0FDF4" />
-        <KpiCard label="Receita do mês"   valor={fmt(receitaMes)}        sub="valor líquido das vendas"  cor="#059669" bg="#ECFDF5" />
+        <KpiCard label="Receita do mês"   valor={fmtInteiro(receitaMes)} sub="valor líquido das vendas"  cor="#059669" bg="#ECFDF5" />
         <KpiCard label="Leads novos"      valor={String(leadsNovos)}     sub="aguardando contato"        cor="#D97706" bg="#FFFBEB" />
         <KpiCard label="Reservados"       valor={String(reservados)}     sub="veículos reservados"       cor="#7C3AED" bg="#F5F3FF" />
-        <KpiCard label="Total em estoque" valor={fmt(totalEstoqueValor)} sub="valor total do estoque"    cor="#475569" bg="#F8FAFC" />
+        <KpiCard label="Total em estoque" valor={fmtInteiro(totalEstoqueValor)} sub="valor total do estoque"    cor="#475569" bg="#F8FAFC" />
       </div>
 
       {/* ── SEÇÃO 2 — Funil de vendas ──────────────────────────────────────── */}
@@ -261,7 +275,7 @@ export default function DashboardClient({
                     <p className="text-[#9CA3AF] text-xs">{fmt(v.preco)}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full border font-medium shrink-0 ${STATUS_BADGE[v.status] ?? ''}`}>
-                    {v.status}
+                    {STATUS_LABEL[v.status] ?? v.status}
                   </span>
                 </Link>
               ))
@@ -286,7 +300,7 @@ export default function DashboardClient({
                     <p className="text-[#9CA3AF] text-xs">{l.telefone}</p>
                   </div>
                   <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ml-2 ${LEAD_BADGE[l.status] ?? ''}`}>
-                    {l.status.replace('_', ' ')}
+                    {LEAD_LABEL[l.status] ?? l.status.replace('_', ' ')}
                   </span>
                 </Link>
               ))
