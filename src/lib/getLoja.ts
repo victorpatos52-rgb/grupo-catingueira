@@ -85,3 +85,21 @@ export const getLoja = cache(async (): Promise<Loja | null> => {
 
 /** Tag de cache da loja (para quem quiser revalidar uma loja específica). */
 export { tagLoja }
+
+/**
+ * Todas as lojas (registro completo), para o painel. Fica em cache entre
+ * requisições com a tag `lojas` (salvar Configurações invalida). Antes o
+ * layout do painel lia a tabela duas vezes a cada tela.
+ */
+const buscarTodasLojasCacheadas = unstable_cache(
+  async (): Promise<Loja[]> => {
+    const { data, error } = await clienteServico().from('lojas').select('*').order('nome')
+    if (error) throw new Error(`[listarTodasLojas] erro supabase: ${error.message}`)
+    const vistos = new Set<string>()
+    return ((data ?? []) as Loja[]).filter(l => (vistos.has(l.id) ? false : (vistos.add(l.id), true)))
+  },
+  ['lojas-todas'],
+  { tags: [TAG_LOJAS], revalidate: 3600 }
+)
+
+export const listarTodasLojas = cache((): Promise<Loja[]> => buscarTodasLojasCacheadas())

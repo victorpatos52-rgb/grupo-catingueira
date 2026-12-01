@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { listarTodasLojas } from '@/lib/getLoja'
 import { cookies } from 'next/headers'
 import { adminSupabase } from '@/lib/supabase-server'
 import { carregarLojasAcesso, ehPerfilTodasLojas } from '@/lib/acesso'
@@ -42,11 +43,9 @@ export type LojaAtiva = {
 }
 
 // Uma consulta por requisição (layout + página + actions compartilham).
-const listarLojas = cache(async (): Promise<LojaResumo[]> => {
-  const { data } = await adminSupabase().from('lojas').select('id, nome').order('nome')
-  const vistos = new Set<string>()
-  return ((data ?? []) as LojaResumo[]).filter(l => (vistos.has(l.id) ? false : (vistos.add(l.id), true)))
-})
+const listarLojas = cache(async (): Promise<LojaResumo[]> =>
+  (await listarTodasLojas()).map(l => ({ id: l.id, nome: l.nome }))
+)
 
 const lojasAcessoDoUsuario = cache(
   (userId: string, lojaPadrao: string): Promise<string[]> => carregarLojasAcesso(userId, lojaPadrao)

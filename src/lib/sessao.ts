@@ -2,7 +2,7 @@ import { cache } from 'react'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { adminSupabase } from '@/lib/supabase-server'
-import { carregarLojasAcesso, type PerfilAcesso } from '@/lib/acesso'
+import { montarLojasAcesso, type PerfilAcesso } from '@/lib/acesso'
 import { CABECALHO_SESSAO, verificarSessao } from '@/lib/sessao-assinatura'
 import type { UsuarioPerfil } from '@/types'
 
@@ -32,11 +32,15 @@ export const obterSessao = cache(async (): Promise<ResultadoSessao> => {
   const userId = await verificarSessao((await headers()).get(CABECALHO_SESSAO))
   if (!userId) return { status: 'sem-sessao' }
 
-  const { data, error } = await adminSupabase()
-    .from('usuarios_perfil')
-    .select('id, nome, perfil, loja_id, ativo, modulos_permitidos, created_at')
-    .eq('id', userId)
-    .maybeSingle()
+  // Perfil e lojas marcadas ao mesmo tempo (antes uma esperava a outra).
+  const [{ data, error }, vinculos] = await Promise.all([
+    adminSupabase()
+      .from('usuarios_perfil')
+      .select('id, nome, perfil, loja_id, ativo, modulos_permitidos, created_at')
+      .eq('id', userId)
+      .maybeSingle(),
+    adminSupabase().from('usuarios_lojas').select('loja_id').eq('usuario_id', userId),
+  ])
 
   if (error) {
     console.error('[obterSessao] falha ao buscar perfil:', error.message)
@@ -44,7 +48,10 @@ export const obterSessao = cache(async (): Promise<ResultadoSessao> => {
   }
   if (!data || data.ativo !== true) return { status: 'inativo', userId }
 
-  const lojas_acesso = await carregarLojasAcesso(data.id, data.loja_id)
+  const lojas_acesso = montarLojasAcesso(
+    vinculos.error ? [] : ((vinculos.data ?? []) as { loja_id: string }[]).map(r => r.loja_id),
+    data.loja_id
+  )
   return {
     status: 'ok',
     perfil: {

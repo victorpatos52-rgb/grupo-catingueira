@@ -1,4 +1,4 @@
-import { adminSupabase } from '@/lib/supabase-server'
+import { listarTodasLojas } from '@/lib/getLoja'
 import { resolverLojaAtiva } from '@/lib/loja-ativa'
 import { exigirPerfilPagina } from '@/lib/sessao'
 import { AdminProvider } from '@/contexts/AdminContext'
@@ -15,15 +15,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Sessão validada pelo proxy; perfil lido uma vez por requisição
   // (lib/sessao.ts). Sem sessão → /login; desativado → /api/auth/sair;
   // falha de consulta → error.tsx com "Tentar de novo".
-  const perfil: UsuarioPerfil = await exigirPerfilPagina()
-  const { data: lojasData } = await adminSupabase().from('lojas').select('*').order('nome')
-  // Deduplica por id: proteção contra seeds duplicados (cada id aparece uma só vez)
-  const seenIds = new Set<string>()
-  const todasLojas = ((lojasData ?? []) as Loja[]).filter(l => {
-    if (seenIds.has(l.id)) return false
-    seenIds.add(l.id)
-    return true
-  })
+  // Perfil e lojas ao mesmo tempo; a lista de lojas vem do cache (tag 'lojas').
+  const [perfil, todasLojas]: [UsuarioPerfil, Loja[]] = await Promise.all([exigirPerfilPagina(), listarTodasLojas()])
 
   // Mesma regra das páginas, actions e PDFs (lib/loja-ativa.ts) — antes o
   // seletor caía em lojas[0] sem cookie e as páginas em perfil.loja_id, e o

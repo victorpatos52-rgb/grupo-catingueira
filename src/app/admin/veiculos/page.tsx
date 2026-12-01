@@ -86,23 +86,16 @@ export default async function VeiculosAdminPage({
   const pagina = Math.min(Math.max(1, parseInt(params.pagina ?? '1', 10) || 1), totalPaginas)
   const idsPagina = filtrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map(v => v.id)
 
+  // Página de veículos e marcas de transferência ao mesmo tempo.
   let veiculos: Veiculo[] = []
-  if (idsPagina.length > 0) {
-    const { data } = await admin
-      .from('veiculos')
-      .select('*')
-      .in('id', idsPagina)
-      .order('created_at', { ascending: false })
-    veiculos = (data ?? []) as Veiculo[]
-  }
-
-  // Veículos que já passaram por transferência entre lojas (ícone na lista).
   const transferidos = new Set<string>()
   if (idsPagina.length > 0) {
-    const { data: transf } = await admin
-      .from('veiculo_transferencias')
-      .select('veiculo_id')
-      .in('veiculo_id', idsPagina)
+    const [{ data }, { data: transf }] = await Promise.all([
+      admin.from('veiculos').select('*').in('id', idsPagina).order('created_at', { ascending: false }),
+      admin.from('veiculo_transferencias').select('veiculo_id').in('veiculo_id', idsPagina),
+    ])
+    veiculos = (data ?? []) as Veiculo[]
+    // Veículos que já passaram por transferência entre lojas (ícone na lista).
     for (const t of (transf ?? []) as { veiculo_id: string }[]) transferidos.add(t.veiculo_id)
   }
 

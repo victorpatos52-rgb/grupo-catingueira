@@ -35,6 +35,11 @@ export async function carregarLojasAcesso(userId: string, lojaPadrao: string): P
     .select('loja_id')
     .eq('usuario_id', userId)
   const ids = error ? [] : ((data ?? []) as { loja_id: string }[]).map(r => r.loja_id)
+  return montarLojasAcesso(ids, lojaPadrao)
+}
+
+/** Regra única: sem lojas marcadas → só a padrão; a padrão sempre entra. */
+export function montarLojasAcesso(ids: string[], lojaPadrao: string): string[] {
   if (ids.length === 0) return lojaPadrao ? [lojaPadrao] : []
   return ids.includes(lojaPadrao) ? ids : [lojaPadrao, ...ids]
 }
