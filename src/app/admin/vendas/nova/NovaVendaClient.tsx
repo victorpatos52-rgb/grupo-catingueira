@@ -1,5 +1,6 @@
 'use client'
 
+import { CampoMoeda } from '@/components/ui/CampoMoeda'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -302,6 +303,8 @@ function Stepper({ etapa }: { etapa: number }) {
 
 // ── MoedaInput ────────────────────────────────────────────────────────────────
 
+// Campo de dinheiro padrão (pontos de milhar automáticos, vírgula dos centavos).
+// Também acompanha mudanças de fora (ex.: escolher o veículo preenche o valor).
 function MoedaInput({
   value,
   onChange,
@@ -315,31 +318,14 @@ function MoedaInput({
   readOnly?: boolean
   className?: string
 }) {
-  const [raw, setRaw] = useState(value ? inputMoedaDisplay(value) : '')
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const s = e.target.value.replace(/[^0-9,]/g, '')
-    setRaw(s)
-    onChange?.(parseMoeda(s))
-  }
-
-  function handleBlur() {
-    if (value) setRaw(inputMoedaDisplay(value))
-    else setRaw('')
-  }
-
   return (
-    <div className={`relative ${className ?? ''}`}>
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] text-sm pointer-events-none">R$</span>
-      <input
-        type="text"
-        inputMode="decimal"
-        value={readOnly ? inputMoedaDisplay(value) : raw}
-        onChange={handleChange}
-        onBlur={handleBlur}
+    <div className={className}>
+      <CampoMoeda
+        valor={value || null}
+        onValor={v => onChange?.(v ?? 0)}
         readOnly={readOnly}
-        placeholder={placeholder ?? '0,00'}
-        className={`${inputCls} pl-9 ${readOnly ? 'bg-[#F3F4F6] cursor-default' : ''}`}
+        placeholder={placeholder}
+        className={`${inputCls} ${readOnly ? 'bg-[#F3F4F6] cursor-default' : ''}`}
       />
     </div>
   )

@@ -1,5 +1,7 @@
 'use client'
 
+import { InputMoeda } from '@/components/ui/CampoMoeda'
+import { lerMoeda, formatarMoedaCampo } from '@/lib/moeda'
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
@@ -329,9 +331,7 @@ export default function FinanceiroClient({
     setLCategoria(presetExiste ? l.categoria : '__outra__')
     setLCategoriaLivre(presetExiste ? '' : l.categoria)
     setLDescricao(l.descricao ?? '')
-    // String(número) — não usar formatação pt-BR aqui, senão o separador de milhar
-    // ("1.234,56") quebra o parseFloat(lValor.replace(',', '.')) do submit.
-    setLValor(String(l.valor))
+    setLValor(formatarMoedaCampo(l.valor))
     setLData(l.data)
     setLRecorrente(l.recorrente)
     setErroLanc(null)
@@ -343,7 +343,7 @@ export default function FinanceiroClient({
 
   async function handleSalvarLancamento(e: React.FormEvent) {
     e.preventDefault()
-    const valorNum = parseFloat(lValor.replace(',', '.'))
+    const valorNum = lerMoeda(lValor) ?? NaN
     const categoriaFinal = lCategoria === '__outra__' ? lCategoriaLivre.trim() : lCategoria
     if (!categoriaFinal) { setErroLanc('Categoria obrigatória'); return }
     if (isNaN(valorNum) || valorNum <= 0) { setErroLanc('Valor inválido'); return }
@@ -402,8 +402,8 @@ export default function FinanceiroClient({
 
   async function handleSalvarRetorno(e: React.FormEvent) {
     e.preventDefault()
-    const comissaoNum = parseFloat(rValorComissao.replace(',', '.'))
-    const bancoNum = parseFloat(rValorBanco.replace(',', '.'))
+    const comissaoNum = lerMoeda(rValorComissao) ?? NaN
+    const bancoNum = lerMoeda(rValorBanco) ?? NaN
     if (!rVendaId) { setErroRetorno('Selecione a venda'); return }
     if (isNaN(comissaoNum) || comissaoNum <= 0) { setErroRetorno('Valor da comissão inválido'); return }
     setSalvandoRetorno(true); setErroRetorno(null)
@@ -982,14 +982,11 @@ export default function FinanceiroClient({
                   </div>
                   <div>
                     <label className={labelCls}>Valor (R$) *</label>
-                    <input
+                    <InputMoeda
                       required
-                      type="text"
-                      inputMode="decimal"
                       value={lValor}
-                      onChange={e => setLValor(e.target.value)}
+                      onValueChange={setLValor}
                       className={inputCls}
-                      placeholder="0,00"
                     />
                   </div>
                   <div>
@@ -1060,25 +1057,19 @@ export default function FinanceiroClient({
                   </div>
                   <div>
                     <label className={labelCls}>Valor retornado pelo banco (R$)</label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
+                    <InputMoeda
                       value={rValorBanco}
-                      onChange={e => setRValorBanco(e.target.value)}
+                      onValueChange={setRValorBanco}
                       className={inputCls}
-                      placeholder="0,00"
                     />
                   </div>
                   <div>
                     <label className={labelCls}>Valor da comissão (R$) *</label>
-                    <input
+                    <InputMoeda
                       required
-                      type="text"
-                      inputMode="decimal"
                       value={rValorComissao}
-                      onChange={e => setRValorComissao(e.target.value)}
+                      onValueChange={setRValorComissao}
                       className={inputCls}
-                      placeholder="0,00"
                     />
                   </div>
                   <div>

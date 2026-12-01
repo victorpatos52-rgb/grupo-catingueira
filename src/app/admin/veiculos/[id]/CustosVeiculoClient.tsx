@@ -1,5 +1,7 @@
 'use client'
 
+import { InputMoeda } from '@/components/ui/CampoMoeda'
+import { lerMoeda } from '@/lib/moeda'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { saveAquisicao, saveValorVenda, saveCustoManutencao, deleteCustoManutencao } from '@/app/actions'
@@ -38,13 +40,6 @@ export default function CustosVeiculoClient({
   const router = useRouter()
 
   // ── Aquisição ──────────────────────────────────────────────────────────────
-  function formatarInput(raw: string) {
-    const numeros = raw.replace(/\D/g, '')
-    if (!numeros) return ''
-    const valor = parseInt(numeros) / 100
-    return valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  }
-
   const [custoAquisicao, setCustoAquisicao] = useState(
     financeiro?.custo_aquisicao != null
       ? (financeiro.custo_aquisicao).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
@@ -75,8 +70,8 @@ export default function CustosVeiculoClient({
   const [deletandoCusto, setDeletandoCusto] = useState<string | null>(null)
 
   // ── Cálculos financeiros ───────────────────────────────────────────────────
-  const custoAqNum = parseFloat(custoAquisicao.replace(/\./g, '').replace(',', '.')) || 0
-  const valorVendaNum = parseFloat(valorVenda.replace(/\./g, '').replace(',', '.')) || 0
+  const custoAqNum = lerMoeda(custoAquisicao) ?? 0
+  const valorVendaNum = lerMoeda(valorVenda) ?? 0
   const totalAdicionais = custos.reduce((a, c) => a + c.valor, 0)
   const custoTotal = custoAqNum + totalAdicionais
   const precoVenda = valorVendaNum > 0 ? valorVendaNum : veiculo.preco
@@ -117,7 +112,7 @@ export default function CustosVeiculoClient({
 
   async function handleAdicionarCusto(e: React.FormEvent) {
     e.preventDefault()
-    const valor = parseFloat(novoCusto.valor.replace(',', '.'))
+    const valor = lerMoeda(novoCusto.valor) ?? NaN
     if (!novoCusto.descricao.trim() || isNaN(valor) || valor <= 0) return
     setSalvandoCusto(true)
     try {
@@ -221,15 +216,11 @@ export default function CustosVeiculoClient({
             </div>
             <div>
               <label className={labelCls}>Valor (R$)</label>
-              <input
+              <InputMoeda
                 required
-                type="number"
-                min={0}
-                step={0.01}
                 value={novoCusto.valor}
-                onChange={e => setNovoCusto(p => ({ ...p, valor: e.target.value }))}
+                onValueChange={t => setNovoCusto(p => ({ ...p, valor: t }))}
                 className={inputCls}
-                placeholder="0,00"
               />
             </div>
             <div>
@@ -334,13 +325,10 @@ export default function CustosVeiculoClient({
         <form onSubmit={handleSalvarAquisicao} className="flex items-end gap-4 flex-wrap">
           <div className="flex-1 min-w-[180px]">
             <label className={labelCls}>Valor de aquisição (R$)</label>
-            <input
-              type="text"
-              inputMode="numeric"
+            <InputMoeda
               value={custoAquisicao}
-              onChange={e => { setCustoAquisicao(formatarInput(e.target.value)); setAquisicaoOk(false) }}
+              onValueChange={t => { setCustoAquisicao(t); setAquisicaoOk(false) }}
               className={inputCls}
-              placeholder="0,00"
             />
           </div>
           <div>
@@ -364,13 +352,10 @@ export default function CustosVeiculoClient({
         <form onSubmit={handleSalvarVenda} className="flex items-end gap-4 flex-wrap">
           <div className="flex-1 min-w-[180px]">
             <label className={labelCls}>Valor de venda (R$)</label>
-            <input
-              type="text"
-              inputMode="numeric"
+            <InputMoeda
               value={valorVenda}
-              onChange={e => { setValorVenda(formatarInput(e.target.value)); setVendaOk(false) }}
+              onValueChange={t => { setValorVenda(t); setVendaOk(false) }}
               className={inputCls}
-              placeholder="0,00"
             />
           </div>
           <div>

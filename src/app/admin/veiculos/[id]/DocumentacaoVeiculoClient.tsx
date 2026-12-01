@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
+import { CampoMoeda } from '@/components/ui/CampoMoeda'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { saveVeiculoAquisicao } from '@/app/actions'
@@ -40,6 +41,7 @@ export default function DocumentacaoVeiculoClient({ veiculoId, aquisicao, anexos
   const router = useRouter()
 
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -123,12 +125,18 @@ export default function DocumentacaoVeiculoClient({ veiculoId, aquisicao, anexos
             </div>
             <div>
               <label className={labelCls}>Valor da compra (R$)</label>
-              <input
-                type="number"
-                step="0.01"
-                {...register('valor_compra', { setValueAs: v => (v === '' ? null : Number(v)) })}
-                className={inputCls}
-                placeholder="0,00"
+              <Controller
+                control={control}
+                name="valor_compra"
+                render={({ field }) => (
+                  <CampoMoeda
+                    valor={field.value ?? null}
+                    onValor={v => field.onChange(v)}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    className={inputCls}
+                  />
+                )}
               />
               {errors.valor_compra && <p className={errorCls}>{errors.valor_compra.message}</p>}
             </div>

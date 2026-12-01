@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
+import { CampoMoeda } from '@/components/ui/CampoMoeda'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { criarVeiculo, atualizarVeiculo, atualizarDadosVeiculo, descartarFotosNaoSalvas, criarOpcional } from '@/app/actions'
@@ -118,6 +119,7 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
     register,
     handleSubmit,
     watch,
+    control,
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -408,16 +410,36 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
           </div>
           <div>
             <label className={labelClass}>Preço (R$) *</label>
-            <input type="number" {...register('preco', { valueAsNumber: true })} className={campoCls(!!errors.preco)} placeholder="0" />
+            <Controller
+              control={control}
+              name="preco"
+              render={({ field }) => (
+                <CampoMoeda
+                  valor={field.value || null}
+                  onValor={v => field.onChange(v ?? 0)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  className={campoCls(!!errors.preco)}
+                />
+              )}
+            />
             {errors.preco && <p className={errorClass}>{errors.preco.message}</p>}
           </div>
           <div>
             <label className={labelClass}>Valor de oferta (R$)</label>
-            <input
-              type="number"
-              {...register('valor_oferta', { setValueAs: v => (v === '' ? null : Number(v)) })}
-              className={campoCls(!!errors.valor_oferta)}
-              placeholder="Deixe em branco se não houver oferta"
+            <Controller
+              control={control}
+              name="valor_oferta"
+              render={({ field }) => (
+                <CampoMoeda
+                  valor={field.value ?? null}
+                  onValor={v => field.onChange(v)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  className={campoCls(!!errors.valor_oferta)}
+                  placeholder="Deixe em branco se não houver oferta"
+                />
+              )}
             />
             {errors.valor_oferta && <p className={errorClass}>{errors.valor_oferta.message}</p>}
           </div>

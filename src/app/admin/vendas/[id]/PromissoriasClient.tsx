@@ -1,5 +1,7 @@
 'use client'
 
+import { InputMoeda } from '@/components/ui/CampoMoeda'
+import { lerMoeda } from '@/lib/moeda'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { criarPromissoria, marcarPromissoriaPaga, desmarcarPromissoriaPaga } from '@/app/actions'
@@ -40,7 +42,7 @@ export default function PromissoriasClient({ vendaId, promissorias: iniciais }: 
 
   async function handleAdicionar(e: React.FormEvent) {
     e.preventDefault()
-    const valorNum = parseFloat(valor.replace(',', '.'))
+    const valorNum = (lerMoeda(valor) ?? NaN)
     if (isNaN(valorNum) || valorNum <= 0 || !vencimento) return
     setSalvando(true)
     setErro('')
@@ -95,15 +97,11 @@ export default function PromissoriasClient({ vendaId, promissorias: iniciais }: 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
             <div>
               <label className={labelCls}>Valor (R$)</label>
-              <input
+              <InputMoeda
                 required
-                type="number"
-                min={0}
-                step={0.01}
                 value={valor}
-                onChange={e => setValor(e.target.value)}
+                onValueChange={setValor}
                 className={inputCls}
-                placeholder="0,00"
               />
             </div>
             <div>
