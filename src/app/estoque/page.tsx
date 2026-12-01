@@ -9,9 +9,11 @@ import { buscarEstoque, POR_PAGINA_ESTOQUE, type FiltrosEstoque, type VeiculoCar
 
 export async function generateMetadata() {
   const loja = await getLoja()
+  const cidade = loja?.cidade ? `${loja.cidade.charAt(0)}${loja.cidade.slice(1).toLowerCase()}` : 'Patos'
   return {
-    title: `${loja?.nome ?? 'Estoque'} | Nosso Estoque`,
-    description: `Confira os veículos seminovos disponíveis na ${loja?.nome ?? 'nossa loja'}.`,
+    title: `Estoque de carros seminovos em ${cidade}/${loja?.estado ?? 'PB'}`,
+    description: `Veja todos os carros seminovos disponíveis na ${loja?.nome ?? 'nossa loja'} em ${cidade}: fotos, preço, km e financiamento.`,
+    alternates: { canonical: '/estoque' },
   }
 }
 

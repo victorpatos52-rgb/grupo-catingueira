@@ -35,6 +35,10 @@ export const COLUNAS_VEICULO_PUBLICO = [
   'destaque',
   'fotos',
   'created_at',
+  // Confirmadas no banco (migration 018 aplicada; view 021).
+  'ano_fabricacao',
+  'ano_modelo',
+  'condicao',
 ] as const satisfies readonly (keyof Veiculo)[]
 
 /** String pronta para `.select()`. */

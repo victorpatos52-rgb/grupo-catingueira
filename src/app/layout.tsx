@@ -7,6 +7,7 @@ import './globals.css'
 import { getLoja } from '@/lib/getLoja'
 import { getTenantLogoUrl, getTenantStartupImages } from '@/lib/tenant-assets'
 import { LojaProvider } from '@/contexts/LojaContext'
+import { descricaoCurta, imagemCompartilhamento, instagramUrl, jsonLd, siteUrl, telefoneE164 } from '@/lib/seo'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import WhatsAppFab from '@/components/layout/WhatsAppFab'
@@ -33,14 +34,46 @@ const barlowCondensed = Barlow_Condensed({
 export async function generateMetadata(): Promise<Metadata> {
   const loja = await getLoja()
   const nome = loja?.nome ?? 'Catingueira Multimarcas'
+  const cidade = loja?.cidade ? `${loja.cidade.charAt(0)}${loja.cidade.slice(1).toLowerCase()}` : 'Patos'
+  const uf = loja?.estado ?? 'PB'
+  const base = siteUrl(loja)
+  const descricao = descricaoCurta(
+    loja?.sobre,
+    `Carros seminovos em ${cidade}/${uf} com procedência, financiamento fácil e troca. Veja o estoque da ${nome}.`
+  )
+  const imagem = loja ? imagemCompartilhamento(loja) : undefined
 
   return {
-    title: loja?.nome
-      ? `${loja.nome} — Veículos Seminovos em Patos/PB`
-      : 'Catingueira Multimarcas — Veículos Seminovos em Patos/PB',
-    description:
-      loja?.sobre ??
-      '30 anos realizando sonhos. Veículos seminovos com procedência garantida, atendimento transparente e financiamento fácil em Patos, Paraíba.',
+    // Base de todas as URLs absolutas (canonical, Open Graph) — por loja/domínio.
+    metadataBase: new URL(base),
+    title: {
+      default: `${nome} — Carros seminovos em ${cidade}/${uf}`,
+      template: `%s | ${nome}`,
+    },
+    description: descricao,
+    applicationName: nome,
+    alternates: { canonical: '/' },
+    openGraph: {
+      type: 'website',
+      locale: 'pt_BR',
+      siteName: nome,
+      url: base,
+      title: `${nome} — Carros seminovos em ${cidade}/${uf}`,
+      description: descricao,
+      ...(imagem ? { images: [{ url: imagem, alt: nome }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${nome} — Carros seminovos em ${cidade}/${uf}`,
+      description: descricao,
+      ...(imagem ? { images: [imagem] } : {}),
+    },
+    robots: { index: true, follow: true, 'max-image-preview': 'large' },
+    // Códigos de verificação colados em Configurações (Google Search Console / Meta).
+    verification: {
+      ...(loja?.google_site_verification ? { google: loja.google_site_verification } : {}),
+      ...(loja?.meta_domain_verification ? { other: { 'facebook-domain-verification': loja.meta_domain_verification } } : {}),
+    },
     manifest: '/manifest.webmanifest',
     icons: {
       apple: getTenantLogoUrl(loja),
@@ -114,6 +147,38 @@ export default async function RootLayout({
         </head>
       )}
       <body>
+        {!rotaInterna && (
+          <script
+            type="application/ld+json"
+            // Dados da loja para o Google (empresa local / revenda de veículos).
+            dangerouslySetInnerHTML={{
+              __html: jsonLd({
+                '@context': 'https://schema.org',
+                '@type': 'AutoDealer',
+                '@id': `${siteUrl(loja)}/#loja`,
+                name: loja.nome,
+                url: siteUrl(loja),
+                image: imagemCompartilhamento(loja),
+                logo: getTenantLogoUrl(loja).startsWith('http') ? getTenantLogoUrl(loja) : `${siteUrl(loja)}${getTenantLogoUrl(loja)}`,
+                ...(telefoneE164(loja.whatsapp) ? { telephone: telefoneE164(loja.whatsapp) } : {}),
+                ...(loja.endereco
+                  ? {
+                      address: {
+                        '@type': 'PostalAddress',
+                        streetAddress: loja.endereco,
+                        ...(loja.cidade ? { addressLocality: loja.cidade } : {}),
+                        ...(loja.estado ? { addressRegion: loja.estado } : {}),
+                        ...(loja.cep ? { postalCode: loja.cep } : {}),
+                        addressCountry: 'BR',
+                      },
+                    }
+                  : {}),
+                ...(loja.horario ? { openingHours: loja.horario } : {}),
+                ...(instagramUrl(loja.instagram) ? { sameAs: [instagramUrl(loja.instagram)] } : {}),
+              }),
+            }}
+          />
+        )}
         <PwaServiceWorker />
         <LojaProvider loja={loja}>
           <Header />

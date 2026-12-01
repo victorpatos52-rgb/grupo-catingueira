@@ -7,8 +7,9 @@ import WaIcon from '@/components/ui/WaIcon'
 export async function generateMetadata(): Promise<Metadata> {
   const loja = await getLoja()
   return {
-    title: `${loja?.nome ?? 'Localização'} | Localização`,
+    title: 'Localização e horário',
     description: `Encontre a ${loja?.nome ?? 'nossa loja'} em ${loja?.cidade ?? 'Patos'}, ${loja?.estado ?? 'PB'}. Venha nos visitar!`,
+    alternates: { canonical: '/localizacao' },
   }
 }
 

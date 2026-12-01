@@ -46,6 +46,8 @@ const schema = z.object({
   maps_url: z.string().optional(),
   ficha_pagamento: z.string().max(200).optional(),
   ficha_troca: z.string().max(200).optional(),
+  google_site_verification: z.string().max(300).optional(),
+  meta_domain_verification: z.string().max(300).optional(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -228,6 +230,8 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       maps_url: loja.maps_url ?? '',
       ficha_pagamento: loja.ficha_pagamento ?? 'À vista, Pix, financiamento e consórcio',
       ficha_troca: loja.ficha_troca ?? 'Carro e moto',
+      google_site_verification: loja.google_site_verification ?? '',
+      meta_domain_verification: loja.meta_domain_verification ?? '',
     },
   })
 
@@ -328,6 +332,8 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
         maps_url: data.maps_url || null,
         ficha_pagamento: data.ficha_pagamento?.trim() || null,
         ficha_troca: data.ficha_troca?.trim() || null,
+        google_site_verification: data.google_site_verification?.trim() || null,
+        meta_domain_verification: data.meta_domain_verification?.trim() || null,
         imagens_landing: { hero: heroUrl || null, secoes: secoesUrls, galeria: galeriaUrls },
         favicon_url: faviconUrl || null,
       })
@@ -433,6 +439,24 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
           <div>
             <label className={labelClass}>Visão</label>
             <textarea {...register('visao')} rows={2} className={`${inputClass} resize-none`} />
+          </div>
+        </div>
+      </div>
+
+      {/* Google e Meta */}
+      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+        <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Google e Meta (verificação do site)</h2>
+        <p className="text-[#9CA3AF] text-xs mb-4">
+          Cole aqui o código (ou a tag &lt;meta&gt; inteira) que o Google Search Console e o Meta Business pedem para confirmar que o site é seu.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>Google Search Console</label>
+            <input {...register('google_site_verification')} className={inputClass} placeholder='<meta name="google-site-verification" ...>' />
+          </div>
+          <div>
+            <label className={labelClass}>Meta / Facebook (verificação de domínio)</label>
+            <input {...register('meta_domain_verification')} className={inputClass} placeholder='<meta name="facebook-domain-verification" ...>' />
           </div>
         </div>
       </div>

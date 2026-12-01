@@ -1,4 +1,6 @@
-import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { caminhoVeiculo, descricaoCurta, idDoParametro, jsonLd, siteUrl } from '@/lib/seo'
 import Link from 'next/link'
 import { getLoja } from '@/lib/getLoja'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
@@ -7,28 +9,53 @@ import GaleriaClient from './GaleriaClient'
 import { formatarPreco } from '@/lib/utils'
 import { buscarSimilares, buscarVeiculoPublico, type VeiculoCardDados, type VeiculoPagina } from '@/lib/dados-publicos'
 
-// id inválido iria para o Postgres como uuid e voltaria erro 22P02 — corta antes.
-function ehUuid(id: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+function precoDe(v: { preco: number; valor_oferta?: number | null }) {
+  return v.valor_oferta && Number(v.valor_oferta) < Number(v.preco) ? Number(v.valor_oferta) : Number(v.preco)
 }
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>
-}) {
-  const { id } = await params
+}): Promise<Metadata> {
+  const { id: param } = await params
   const loja = await getLoja()
-  if (!ehUuid(id)) return { title: loja?.nome ?? 'Veículo' }
+  const id = idDoParametro(param)
+  if (!id) return { title: 'Veículo não encontrado', robots: { index: false } }
   // Mesma consulta da página (com cache): não busca o veículo duas vezes.
   const data = await buscarVeiculoPublico(id).catch(() => null)
-  if (!data || (loja && data.loja_id !== loja.id)) return { title: loja?.nome ?? 'Veículo' }
+  if (!data || (loja && data.loja_id !== loja.id)) return { title: 'Veículo não encontrado', robots: { index: false } }
+
+  const nomeCarro = [data.marca, data.modelo, data.versao, data.ano].filter(Boolean).join(' ')
+  const cidade = loja?.cidade ? `${loja.cidade.charAt(0)}${loja.cidade.slice(1).toLowerCase()}` : 'Patos'
+  const km = data.km !== null && data.km !== undefined ? `${Number(data.km).toLocaleString('pt-BR')} km` : null
+  const resumo = [km, data.cambio, data.combustivel, data.cor].filter(Boolean).join(' · ')
+  const descricao =
+    data.status === 'vendido'
+      ? `${nomeCarro} vendido na ${loja?.nome ?? 'nossa loja'} em ${cidade}. Veja carros parecidos no estoque.`
+      : `${nomeCarro} por ${formatarPreco(precoDe(data))} na ${loja?.nome ?? 'nossa loja'} em ${cidade}. ${resumo}. Fotos e detalhes.`
+  const titulo = data.status === 'vendido' ? `${nomeCarro} (vendido)` : `${nomeCarro} — ${formatarPreco(precoDe(data))}`
+  const capa = data.fotos?.[0]
+
   return {
-    title: `${data.marca} ${data.modelo} ${data.ano} | ${loja?.nome ?? ''}`,
-    description:
-      data.status === 'vendido'
-        ? `${data.marca} ${data.modelo} ${data.ano} vendido na ${loja?.nome ?? 'nossa loja'}. Veja carros parecidos no estoque.`
-        : `${data.marca} ${data.modelo} ${data.ano} disponível na ${loja?.nome ?? 'nossa loja'}. Confira fotos, especificações e preço.`,
+    title: titulo,
+    description: descricaoCurta(descricao, descricao),
+    alternates: { canonical: caminhoVeiculo(data) },
+    openGraph: {
+      type: 'website',
+      locale: 'pt_BR',
+      siteName: loja?.nome,
+      url: caminhoVeiculo(data),
+      title: titulo,
+      description: descricaoCurta(descricao, descricao),
+      ...(capa ? { images: [{ url: capa, width: 1600, height: 1200, alt: nomeCarro }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: titulo,
+      description: descricaoCurta(descricao, descricao),
+      ...(capa ? { images: [capa] } : {}),
+    },
   }
 }
 
@@ -37,9 +64,10 @@ export default async function VeiculoPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const { id } = await params
+  const { id: param } = await params
   const loja = await getLoja()
-  if (!ehUuid(id)) notFound()
+  const id = idDoParametro(param)
+  if (!id) notFound()
 
   // View da página com cache (src/lib/dados-publicos.ts): disponível,
   // reservado ou vendido há até 30 dias (tarja na foto), colunas seguras.
@@ -52,6 +80,10 @@ export default async function VeiculoPage({
   }
   if (!veiculo) notFound()
   if (loja && veiculo.loja_id !== loja.id) notFound()
+
+  // Link antigo (/veiculo/<uuid>, QR da ficha) → URL com o nome do carro (301).
+  const caminho = caminhoVeiculo(veiculo)
+  if (`/veiculo/${decodeURIComponent(param)}` !== caminho) permanentRedirect(caminho)
 
   // "Mais {marca} no estoque": agora filtra pela marca de verdade.
   let veiculosSimilares: VeiculoCardDados[] = []
@@ -94,6 +126,45 @@ export default async function VeiculoPage({
 
   return (
     <main className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        // Ficha do carro para o Google (resultado com preço, km e foto).
+        dangerouslySetInnerHTML={{
+          __html: jsonLd({
+            '@context': 'https://schema.org',
+            '@type': 'Car',
+            name: [veiculo.marca, veiculo.modelo, veiculo.versao].filter(Boolean).join(' '),
+            brand: { '@type': 'Brand', name: veiculo.marca },
+            model: veiculo.modelo,
+            ...(veiculo.versao ? { vehicleConfiguration: veiculo.versao } : {}),
+            ...(veiculo.ano_modelo || veiculo.ano ? { vehicleModelDate: String(veiculo.ano_modelo ?? veiculo.ano) } : {}),
+            ...(veiculo.ano_fabricacao ? { productionDate: String(veiculo.ano_fabricacao) } : {}),
+            ...(veiculo.km !== null && veiculo.km !== undefined
+              ? { mileageFromOdometer: { '@type': 'QuantitativeValue', value: Number(veiculo.km), unitCode: 'KMT' } }
+              : {}),
+            ...(veiculo.cor ? { color: veiculo.cor } : {}),
+            ...(veiculo.combustivel ? { fuelType: veiculo.combustivel } : {}),
+            ...(veiculo.cambio ? { vehicleTransmission: veiculo.cambio } : {}),
+            ...(veiculo.portas ? { numberOfDoors: veiculo.portas } : {}),
+            itemCondition: veiculo.condicao === 'novo' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
+            image: (veiculo.fotos ?? []).slice(0, 8),
+            url: `${siteUrl(loja)}${caminhoVeiculo(veiculo)}`,
+            offers: {
+              '@type': 'Offer',
+              priceCurrency: 'BRL',
+              price: precoDe(veiculo),
+              availability:
+                veiculo.status === 'vendido'
+                  ? 'https://schema.org/SoldOut'
+                  : veiculo.status === 'reservado'
+                    ? 'https://schema.org/LimitedAvailability'
+                    : 'https://schema.org/InStock',
+              url: `${siteUrl(loja)}${caminhoVeiculo(veiculo)}`,
+              seller: { '@type': 'AutoDealer', '@id': `${siteUrl(loja)}/#loja`, name: loja?.nome },
+            },
+          }),
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 pt-8 pb-4">
         <Link
           href="/estoque"

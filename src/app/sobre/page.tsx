@@ -32,8 +32,9 @@ const DIFERENCIAIS = [
 export async function generateMetadata(): Promise<Metadata> {
   const loja = await getLoja()
   return {
-    title: `${loja?.nome ?? 'Sobre Nós'} | Sobre Nós`,
+    title: 'Sobre nós',
     description: loja?.sobre ?? `Conheça a história e os valores da ${loja?.nome ?? 'nossa loja'}.`,
+    alternates: { canonical: '/sobre' },
   }
 }
 

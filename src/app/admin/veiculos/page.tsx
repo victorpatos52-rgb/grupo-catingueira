@@ -7,6 +7,7 @@ import { obterLojaAtivaId } from '@/lib/loja-ativa'
 import { formatarPreco, formatarKm } from '@/lib/utils'
 import { NOME_CANAL, pendenciasLojaOlx, pendenciasPublicacao } from '@/lib/publicacao'
 import { filtroOrIlike } from '@/lib/filtro-busca'
+import { caminhoVeiculo } from '@/lib/seo'
 import { ArrowLeftRight, Printer } from 'lucide-react'
 import type { Veiculo, UsuarioPerfil } from '@/types'
 import MarcaVendidoButton from '@/components/admin/MarcaVendidoButton'
@@ -313,7 +314,7 @@ export default async function VeiculosAdminPage({
                         {/* Rascunho nunca aparece no site público — link "Ver" seria um 404 */}
                         {!v.rascunho && (
                           <a
-                            href={`/veiculo/${v.id}`}
+                            href={caminhoVeiculo(v)}
                             target="_blank"
                             className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-[#111] rounded-md border border-[#E5E5E5] hover:border-[#D0D0D0] transition-colors bg-white"
                           >

@@ -6,10 +6,9 @@ import { buscarDestaquesHome, type VeiculoCardDados } from '@/lib/dados-publicos
 
 export async function generateMetadata() {
   const loja = await getLoja()
-  return {
-    title: `${loja?.nome ?? 'Catingueira Multimarcas'} | Veículos Seminovos`,
-    description: loja?.sobre ?? `Veículos seminovos em ${loja?.cidade ?? 'Patos'}, ${loja?.estado ?? 'PB'}.`,
-  }
+  // Título e descrição padrão do layout (por loja); só fixa o canonical.
+  void loja
+  return { alternates: { canonical: '/' } }
 }
 
 export default async function HomePage() {

@@ -5,8 +5,9 @@ import ContatoForm from './ContatoForm'
 export async function generateMetadata(): Promise<Metadata> {
   const loja = await getLoja()
   return {
-    title: `${loja?.nome ?? 'Contato'} | Contato`,
+    title: 'Contato',
     description: `Entre em contato com a ${loja?.nome ?? 'nossa equipe'}. Atendimento rápido e sem enrolação.`,
+    alternates: { canonical: '/contato' },
   }
 }
 

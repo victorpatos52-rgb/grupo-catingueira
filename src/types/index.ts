@@ -39,6 +39,8 @@ export interface Loja {
   instagram: string | null
   ficha_pagamento?: string | null
   ficha_troca?: string | null
+  google_site_verification?: string | null
+  meta_domain_verification?: string | null
   /** Migration 014, aplicada. Ver src/lib/landing-images.ts. */
   imagens_landing?: ImagensLanding | null
   created_at: string

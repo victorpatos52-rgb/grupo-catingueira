@@ -3,6 +3,7 @@ import { Eye } from 'lucide-react'
 import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
 import { formatarPreco } from '@/lib/utils'
+import { caminhoVeiculo } from '@/lib/seo'
 import type { Loja } from '@/types'
 import type { VeiculoCardDados } from '@/lib/dados-publicos'
 
@@ -20,7 +21,7 @@ interface VeiculoCardProps {
 export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardProps) {
   const capa = veiculo.fotos?.[0] ?? null
   const temOferta = !!veiculo.valor_oferta && veiculo.valor_oferta < veiculo.preco
-  const href = `/veiculo/${veiculo.id}`
+  const href = caminhoVeiculo(veiculo)
 
   return (
     <div

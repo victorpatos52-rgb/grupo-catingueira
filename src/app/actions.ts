@@ -460,6 +460,8 @@ export async function updateLojaSettings(
     favicon_url?: string | null
     ficha_pagamento?: string | null
     ficha_troca?: string | null
+    google_site_verification?: string | null
+    meta_domain_verification?: string | null
   }
 ) {
   // Antes ia pela RLS (usuarios_perfil.loja_id = lojas.id): admin/diretor com
@@ -475,10 +477,20 @@ export async function updateLojaSettings(
     data = { ...data, cep }
   }
 
+  // Códigos de verificação: aceita colar a tag <meta ...> inteira e guarda só o código.
+  for (const campo of ['google_site_verification', 'meta_domain_verification'] as const) {
+    const v = data[campo]
+    if (typeof v === 'string') {
+      const m = v.match(/content=["']([^"']+)["']/i)
+      const codigo = (m ? m[1] : v).trim().replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 120)
+      data = { ...data, [campo]: codigo || null }
+    }
+  }
+
   const camposPermitidos = [
     'nome', 'whatsapp', 'cor_primaria', 'cor_secundaria', 'endereco', 'cidade', 'estado', 'cep',
     'horario', 'sobre', 'missao', 'visao', 'instagram', 'maps_url', 'imagens_landing', 'favicon_url',
-    'ficha_pagamento', 'ficha_troca',
+    'ficha_pagamento', 'ficha_troca', 'google_site_verification', 'meta_domain_verification',
   ] as const
   const atualizacao = Object.fromEntries(
     camposPermitidos.filter(c => c in data).map(c => [c, data[c]])
