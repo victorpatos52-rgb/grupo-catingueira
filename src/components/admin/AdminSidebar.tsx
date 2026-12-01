@@ -163,7 +163,6 @@ function NavItem({
 export default function AdminSidebar({ perfil, loja, lojas }: AdminSidebarProps) {
   const pathname = usePathname()
   const router   = useRouter()
-  const [mobileOpen,    setMobileOpen]    = useState(false)
   const [seletorAberto, setSeletorAberto] = useState(false)
 
 
@@ -371,42 +370,10 @@ export default function AdminSidebar({ perfil, loja, lojas }: AdminSidebarProps)
 
   return (
     <>
-      {/* Mobile: botão hamburger — desce abaixo da status bar/notch em modo
-          standalone (resolve pro top-3 normal fora do PWA instalado). */}
-      <div
-        className="md:hidden fixed left-3 z-50"
-        style={{ top: 'calc(0.75rem + env(safe-area-inset-top))' }}
-      >
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="w-9 h-9 rounded-lg bg-white shadow-sm border border-[#E5E7EB] flex items-center justify-center"
-        >
-          <svg className="w-4 h-4 text-[#374151]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-      </div>
-
-      {/* Mobile: overlay com blur */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 md:hidden"
-          style={{ backdropFilter: 'blur(4px)', backgroundColor: 'rgba(0,0,0,0.25)' }}
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Desktop: sidebar fixa */}
+      {/* Desktop: sidebar fixa. No celular a navegação fica só na barra de
+          baixo (AdminBottomBar) — o menu ☰ saiu na Fase E. */}
       <div className="hidden md:flex h-screen sticky top-0">{sidebar}</div>
 
-      {/* Mobile: drawer deslizante */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 md:hidden transition-transform duration-200 ease-in-out ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        {sidebar}
-      </div>
     </>
   )
 }

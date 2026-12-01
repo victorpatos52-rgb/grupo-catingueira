@@ -142,8 +142,8 @@ export default async function VeiculosAdminPage({
   }
 
   return (
-    <div className="p-6 md:p-8 pb-24 md:pb-8">
-      <div className="flex items-center justify-between mb-8">
+    <div className="p-4 md:p-8 pb-24 md:pb-8">
+      <div className="flex items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
           <h1 className="font-[family-name:var(--font-barlow-condensed)] text-3xl font-black uppercase text-[#111]">
             Veículos
@@ -160,18 +160,19 @@ export default async function VeiculosAdminPage({
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Novo Veículo
+          <span className="sm:hidden">Novo</span>
+          <span className="hidden sm:inline">Novo Veículo</span>
         </Link>
       </div>
 
       <VeiculosBuscaClient valorInicial={params.q ?? ''} status={params.status ?? ''} />
 
-      <div className="flex gap-2 mb-3 flex-wrap">
+      <div className="flex gap-2 mb-3 overflow-x-auto md:flex-wrap -mx-4 px-4 md:mx-0 md:px-0 pb-1 [scrollbar-width:none]">
         {statusOptions.map(opt => (
           <a
             key={opt.value || 'estoque'}
             href={hrefCom({ status: opt.value || null, pagina: null })}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+            className={`shrink-0 whitespace-nowrap px-3 py-2 md:py-1.5 rounded-lg text-xs font-medium border transition-colors ${
               statusFiltro === opt.value
                 ? 'border-[var(--cor-primaria)] text-[var(--cor-primaria)] bg-white'
                 : 'border-[#E5E5E5] text-[#6B7280] hover:border-[#D0D0D0] hover:text-[#374151] bg-white'
@@ -229,7 +230,94 @@ export default async function VeiculosAdminPage({
             </Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Celular (Fase E): um card por veículo, com as ações à mão. */}
+          <ul className="md:hidden divide-y divide-[#F0F0F0]">
+            {veiculos.map(v => {
+              const pend = pendenciasPorVeiculo.get(v.id) ?? []
+              return (
+                <li key={v.id} className="p-3">
+                  <Link href={`/admin/veiculos/${v.id}`} className="flex gap-3">
+                    <div className="w-24 h-[72px] rounded-lg overflow-hidden bg-[#F5F5F5] shrink-0">
+                      {v.fotos?.[0] ? (
+                        <ImagemMiniatura src={v.fotos[0]} alt={`${v.marca} ${v.modelo}`} width={96} height={72} className="object-cover w-full h-full" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-[10px] text-[#9CA3AF]">sem foto</div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[#111] font-semibold text-sm leading-tight flex items-center gap-1.5 flex-wrap">
+                        <span className="truncate">{v.marca} {v.modelo}</span>
+                        {transferidos.has(v.id) && (
+                          <ArrowLeftRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" aria-label="Já foi transferido entre lojas" />
+                        )}
+                      </p>
+                      <p className="text-[#6B7280] text-xs mt-0.5">
+                        {v.ano} · {v.cambio} · {formatarKm(v.km)}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                        <span className="text-[#111] font-bold text-sm">{formatarPreco(v.preco)}</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${statusBadge[v.status]}`}>
+                          {statusLabel[v.status] ?? v.status}
+                        </span>
+                        {v.rascunho && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-700 font-semibold">
+                            RASCUNHO
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                  {pend.map(p => (
+                    <details key={p.canal} className="mt-2 text-xs">
+                      <summary className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-full border border-red-200 bg-red-50 text-red-700 font-semibold">
+                        ⚠ {NOME_CANAL[p.canal]}: {p.itens.length} pendência{p.itens.length > 1 ? 's' : ''}
+                      </summary>
+                      <ul className="list-disc pl-5 mt-1 text-red-700 space-y-0.5">
+                        {p.itens.map(item => <li key={item}>{item}</li>)}
+                      </ul>
+                    </details>
+                  ))}
+                  <div className="flex gap-2 mt-3">
+                    <Link
+                      href={`/admin/veiculos/${v.id}`}
+                      className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#E5E5E5] bg-white text-xs font-medium text-[#374151]"
+                    >
+                      Editar
+                    </Link>
+                    <a
+                      href={`/api/pdf/ficha/${v.id}?imprimir=1`}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={`Imprimir ficha de ${v.marca} ${v.modelo}`}
+                      className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 rounded-lg border border-[#E5E5E5] bg-white text-xs font-medium text-[#374151]"
+                    >
+                      <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Ficha
+                    </a>
+                    {!v.rascunho && (
+                      <a
+                        href={caminhoVeiculo(v)}
+                        target="_blank"
+                        className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#E5E5E5] bg-white text-xs font-medium text-[#374151]"
+                      >
+                        Ver site
+                      </a>
+                    )}
+                    {v.status !== 'vendido' && !ehSocio && (
+                      <Link
+                        href={`/admin/vendas/nova?veiculo_id=${v.id}`}
+                        className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#F5C842] text-[#111827] text-xs font-bold"
+                      >
+                        Vender
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[#E5E5E5] bg-[#F8F8F8]">
@@ -332,6 +420,7 @@ export default async function VeiculosAdminPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       {totalPaginas > 1 && (

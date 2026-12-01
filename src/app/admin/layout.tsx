@@ -37,11 +37,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <AdminProvider value={{ perfil, loja: lojaAtiva, lojas }}>
       <div className="min-h-screen bg-[#F8F8F8] flex">
         <AdminSidebar perfil={perfilComLoja} loja={lojaAtiva} lojas={lojas} />
-        <main className="flex-1 min-w-0 overflow-auto pb-16 md:pb-0">
+        <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">
           {children}
         </main>
       </div>
-      <AdminBottomBar perfil={perfil} />
+      <AdminBottomBar perfil={perfil} loja={lojaAtiva} lojas={lojas} />
     </AdminProvider>
   )
 }
