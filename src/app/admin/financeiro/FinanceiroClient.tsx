@@ -218,8 +218,12 @@ export default function FinanceiroClient({
         .reduce((a, c) => a + c.valor, 0)
       const custo = (fin?.custo_aquisicao ?? 0) + manut
       const lucro = v.valor_liquido - custo
-      return { ...v, custo, lucro }
-    }).sort((a, b) => b.lucro - a.lucro).slice(0, 5)
+      const semCusto = !(fin?.custo_aquisicao && fin.custo_aquisicao > 0)
+      return { ...v, custo, lucro, semCusto }
+    })
+      // Sem custo de compra o "lucro" seria o valor da venda inteiro: vai pro fim.
+      .sort((a, b) => Number(a.semCusto) - Number(b.semCusto) || b.lucro - a.lucro)
+      .slice(0, 5)
 
     return { totalReceitas, totalDespesas, lucroLiquido, porCategoria, topVeiculos }
   }, [vendas, lancamentos, financeiroVeiculos, custosManut, totalEntradasLancamentos, totalSaidasLancamentos])
@@ -236,13 +240,19 @@ export default function FinanceiroClient({
       custosManut: manut,
       custo,
       lucro: v.valor_liquido - custo,
+      semCusto: !(fin?.custo_aquisicao && fin.custo_aquisicao > 0),
     }
   }), [vendas, financeiroVeiculos, custosManut])
 
+  // Vendas sem custo de compra cadastrado: o lucro delas não é calculado (antes
+  // aparecia o valor da venda inteiro como lucro).
+  const vendasSemCusto = vendasComLucro.filter(v => v.semCusto)
+  const vendasComCusto = vendasComLucro.filter(v => !v.semCusto)
+
   const totalVendido = vendasComLucro.reduce((a, v) => a + v.valor_venda, 0)
-  const totalLucroVeiculos = vendasComLucro.reduce((a, v) => a + v.lucro, 0)
+  const totalLucroVeiculos = vendasComCusto.reduce((a, v) => a + v.lucro, 0)
   const ticketMedio = vendas.length > 0 ? totalVendido / vendas.length : 0
-  const mediaLucro = vendas.length > 0 ? totalLucroVeiculos / vendas.length : 0
+  const mediaLucro = vendasComCusto.length > 0 ? totalLucroVeiculos / vendasComCusto.length : 0
 
   const chartData = dadosAnuais.map(d => ({
     name: MESES[d.mes - 1].slice(0, 3),
@@ -422,7 +432,7 @@ export default function FinanceiroClient({
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 md:p-8 pb-24 md:pb-8">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -503,8 +513,56 @@ export default function FinanceiroClient({
         </div>
       </div>
 
+      {/* ── Aviso: vendas sem custo de compra ────────────────────────────────── */}
+      {vendasSemCusto.length > 0 && (
+        <details className="mb-5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+          <summary className="cursor-pointer font-semibold">
+            ⚠ {vendasSemCusto.length} venda{vendasSemCusto.length > 1 ? 's' : ''} do período sem custo de compra cadastrado — o lucro está incompleto
+          </summary>
+          <p className="mt-2 text-xs text-amber-700">
+            Sem o custo de compra não dá para saber o lucro do carro. Cadastre o custo na ficha do veículo:
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {vendasSemCusto.map(v => (
+              <li key={v.id} className="flex items-center justify-between gap-3">
+                <span className="truncate">
+                  {v.veiculo ? `${v.veiculo.marca} ${v.veiculo.modelo} ${v.veiculo.ano}` : '—'} · {fmtData(v.data_venda)}
+                </span>
+                <a href={`/admin/veiculos/${v.veiculo_id}?aba=financeiro`} className="shrink-0 min-h-[36px] inline-flex items-center px-3 rounded-lg bg-white border border-amber-300 text-xs font-semibold text-amber-800">
+                  Cadastrar custo
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* ── Abas ───────────────────────────────────────────────────────────── */}
-      <ScrollFade className="border-b border-[#E5E7EB] mb-6">
+      {/* Celular (Fase E): as 4 abas sempre à vista, com nomes curtos. */}
+      <div className="md:hidden grid grid-flow-col auto-cols-fr gap-1 p-1 mb-5 bg-[#F3F4F6] rounded-xl">
+        {(
+          [
+            { key: 'balanco', label: 'Balanço' },
+            { key: 'receitas', label: 'Receitas' },
+            { key: 'movimentacoes', label: 'Movimentações' },
+            { key: 'anual', label: 'Anual' },
+          ] as const
+        )
+          .filter(t => !(ehSocio && t.key === 'movimentacoes'))
+          .map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setAbaAtiva(key)}
+              className={`min-h-[40px] px-1 rounded-lg text-xs whitespace-nowrap transition-colors ${
+                abaAtiva === key ? 'bg-white text-[#111] font-bold shadow-sm' : 'text-[#6B7280] font-medium'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+      </div>
+      <ScrollFade className="hidden md:block border-b border-[#E5E7EB] mb-6">
         <div className="flex gap-0">
           {(
             [
@@ -619,13 +677,17 @@ export default function FinanceiroClient({
                           {v.veiculo ? `${v.veiculo.marca} ${v.veiculo.modelo} ${v.veiculo.ano}` : v.veiculo_id}
                         </p>
                         <div className="flex items-center gap-3 text-xs text-[#9CA3AF] mt-0.5">
-                          <span>Custo {fmt(v.custo)}</span>
+                          <span>Custo {v.semCusto ? '—' : fmt(v.custo)}</span>
                           <span>Venda {fmt(v.valor_venda)}</span>
                         </div>
                       </div>
-                      <span className={`text-sm font-bold shrink-0 ${v.lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                        {fmt(v.lucro)}
-                      </span>
+                      {v.semCusto ? (
+                        <span className="text-xs font-semibold text-amber-700 shrink-0">sem custo cadastrado</span>
+                      ) : (
+                        <span className={`text-sm font-bold shrink-0 ${v.lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                          {fmt(v.lucro)}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -655,11 +717,54 @@ export default function FinanceiroClient({
             />
           </div>
 
+          {vendasSemCusto.length > 0 && vendasComCusto.length > 0 && (
+            <p className="text-[#9CA3AF] text-xs -mt-2">
+              * Lucro total e média consideram só as {vendasComCusto.length} venda(s) com custo de compra cadastrado.
+            </p>
+          )}
+
           <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-sm">
             {vendasComLucro.length === 0 ? (
               <p className="px-5 py-12 text-center text-[#9CA3AF] text-sm">Nenhuma venda finalizada no período.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Celular (Fase E): um card por venda. */}
+              <ul className="md:hidden divide-y divide-[#F3F4F6]">
+                {vendasComLucro.map(v => (
+                  <li key={v.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-[#111] font-semibold text-sm">
+                        {v.veiculo ? `${v.veiculo.marca} ${v.veiculo.modelo} ${v.veiculo.ano}` : '—'}
+                      </p>
+                      <span className="text-xs text-[#6B7280] whitespace-nowrap">{fmtData(v.data_venda)}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 mt-2">
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">Venda</p>
+                        <p className="text-[13px] font-semibold text-[#111]">{fmt(v.valor_venda)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">Custos</p>
+                        <p className="text-[13px] text-[#6B7280]">{v.semCusto && v.custosManut <= 0 ? '—' : fmt(v.custo)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">Lucro</p>
+                        {v.semCusto ? (
+                          <p className="text-[11px] font-semibold text-amber-700 leading-tight">sem custo cadastrado</p>
+                        ) : (
+                          <p className={`text-[13px] font-bold ${v.lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>{fmt(v.lucro)}</p>
+                        )}
+                      </div>
+                    </div>
+                    {!ehSocio && (
+                      <a href={`/admin/vendas/${v.id}`} className="mt-3 inline-flex items-center min-h-[40px] px-4 rounded-lg border border-[#E5E7EB] text-xs font-medium text-[#374151]">
+                        Ver venda
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
@@ -682,8 +787,8 @@ export default function FinanceiroClient({
                         <td className="px-4 py-3 text-[#111] font-semibold whitespace-nowrap">{fmt(v.valor_venda)}</td>
                         <td className="px-4 py-3 text-[#6B7280] whitespace-nowrap hidden sm:table-cell">{v.custoAquisicao > 0 ? fmt(v.custoAquisicao) : '—'}</td>
                         <td className="px-4 py-3 text-[#6B7280] whitespace-nowrap hidden sm:table-cell">{v.custosManut > 0 ? fmt(v.custosManut) : '—'}</td>
-                        <td className={`px-4 py-3 font-bold whitespace-nowrap ${v.lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                          {fmt(v.lucro)}
+                        <td className={`px-4 py-3 font-bold whitespace-nowrap ${v.semCusto ? 'text-amber-700 text-xs' : v.lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                          {v.semCusto ? 'sem custo cadastrado' : fmt(v.lucro)}
                         </td>
                         <td className="px-4 py-3">
                           {/* Sócio não acessa /admin/vendas (bloqueado no proxy) — esconde o link */}
@@ -701,6 +806,7 @@ export default function FinanceiroClient({
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </div>
@@ -1113,8 +1219,52 @@ export default function FinanceiroClient({
             <BalancoAnualChart chartData={chartData} />
           </div>
 
+          {/* Celular (Fase E): lista por mês. */}
+          <div className="md:hidden bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-sm">
+            <div className="flex justify-between px-4 py-2.5 bg-[#F9FAFB] border-b border-[#E5E7EB] text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              <span>Mês</span><span>Lucro</span>
+            </div>
+            <ul className="divide-y divide-[#F3F4F6]">
+              {dadosAnuais.map(d => {
+                const lucro = d.receitas - d.despesas
+                const vazio = d.receitas <= 0 && d.despesas <= 0
+                const ehMesAtual = !personalizado && d.mes === mes && ano === filtroAno
+                return (
+                  <li key={d.mes} className={`flex items-center gap-3 px-4 py-2.5 ${ehMesAtual ? 'bg-[#FFFBEB]' : ''} ${vazio ? 'opacity-50' : ''}`}>
+                    <p className="w-[84px] shrink-0 text-[13px] font-semibold text-[#111]">
+                      {MESES[d.mes - 1]}
+                      {ehMesAtual && <span className="block text-[10px] text-[#F59E0B] font-bold">atual</span>}
+                    </p>
+                    <div className="flex-1 min-w-0 text-[11px] text-[#6B7280] leading-snug">
+                      {vazio ? 'Sem movimento' : (
+                        <>
+                          Receitas <b className="text-green-600 font-semibold">{d.receitas > 0 ? fmt(d.receitas) : '—'}</b><br />
+                          Despesas <b className="text-red-500 font-semibold">{d.despesas > 0 ? fmt(d.despesas) : '—'}</b>
+                          {d.vendidos > 0 && <> · {d.vendidos} vendido{d.vendidos > 1 ? 's' : ''}</>}
+                        </>
+                      )}
+                    </div>
+                    <p className={`text-[13px] font-bold whitespace-nowrap ${lucro >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                      {vazio ? '—' : fmt(lucro)}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="flex items-center gap-3 px-4 py-3 border-t-2 border-[#E5E7EB] bg-[#F9FAFB]">
+              <p className="w-[84px] shrink-0 text-xs font-bold uppercase tracking-wider text-[#111]">Total</p>
+              <div className="flex-1 min-w-0 text-[11px] text-[#6B7280] leading-snug">
+                Receitas <b className="text-green-600">{fmt(totalAnual.receitas)}</b><br />
+                Despesas <b className="text-red-500">{fmt(totalAnual.despesas)}</b> · {totalAnual.vendidos} vendido(s)
+              </div>
+              <p className={`text-[13px] font-bold whitespace-nowrap ${totalAnual.receitas - totalAnual.despesas >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                {fmt(totalAnual.receitas - totalAnual.despesas)}
+              </p>
+            </div>
+          </div>
+
           {/* Tabela mensal */}
-          <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-sm">
+          <div className="hidden md:block bg-white border border-[#E5E7EB] rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
