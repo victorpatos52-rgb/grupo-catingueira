@@ -616,7 +616,7 @@ export default function FinanceiroClient({
               icone={<svg className="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
             />
             <CardResumo
-              label="Lucro Líquido"
+              label="Resultado do caixa"
               valor={fmt(stats.lucroLiquido)}
               cor={stats.lucroLiquido >= 0 ? 'bg-green-50' : 'bg-red-50'}
               icone={<svg className="w-4 h-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>}
@@ -628,6 +628,10 @@ export default function FinanceiroClient({
               icone={<svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 17H3v-4l2.5-5h11L19 13v4h-2m-10 0a2 2 0 104 0 2 2 0 00-4 0zm8 0a2 2 0 104 0 2 2 0 00-4 0z"/></svg>}
             />
           </div>
+
+          <p className="text-[#9CA3AF] text-xs -mt-3">
+            Resultado do caixa = receitas − despesas do período (não desconta o custo de compra dos carros). O lucro por carro está na aba Receitas.
+          </p>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Despesas por categoria */}
