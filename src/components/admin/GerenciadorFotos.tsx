@@ -19,7 +19,8 @@ import {
   useSortable,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Camera, GripVertical, ImagePlus, X } from 'lucide-react'
+import { Camera, GripVertical, ImagePlus, Pencil, Star, X } from 'lucide-react'
+import EditorFoto from '@/components/admin/EditorFoto'
 import { enviarFotosVeiculo, textoProgresso, type ProgressoUpload, type ResultadoUpload } from '@/lib/upload-fotos'
 
 // Grade de fotos do veículo, compartilhada entre o cadastro (VeiculoForm) e a
@@ -46,6 +47,10 @@ interface Props {
   rodape?: ReactNode
   /** Avisa quem usa quando há upload em andamento (ex.: travar o "Salvar"). */
   onEnviandoChange?: (enviando: boolean) => void
+  /** Foto ajustada (cortada/girada) substitui a antiga na mesma posição. */
+  onSubstituir?: (urlAntiga: string, urlNova: string) => Promise<void> | void
+  /** Chamado com a lista nova quando uma foto vira capa (ex.: salvar na hora). */
+  onCapa?: (fotos: string[]) => Promise<void> | void
 }
 
 function FotoItem({
@@ -54,12 +59,16 @@ function FotoItem({
   removendo,
   desabilitado,
   onRemover,
+  onCapa,
+  onAjustar,
 }: {
   foto: string
   index: number
   removendo: boolean
   desabilitado: boolean
   onRemover: () => void
+  onCapa: () => void
+  onAjustar: () => void
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: foto, disabled: desabilitado })
@@ -106,6 +115,30 @@ function FotoItem({
         </span>
       </button>
 
+      {/* ★ Capa / ✎ Ajustar */}
+      <div className={`absolute left-0 right-0 flex gap-1 p-1 ${index === 0 ? 'bottom-[18px]' : 'bottom-0'}`}>
+        {index > 0 && (
+          <button
+            type="button"
+            onClick={onCapa}
+            disabled={desabilitado}
+            aria-label={`Usar a foto ${index + 1} como capa`}
+            className="flex-1 min-h-[32px] rounded-md bg-white/90 text-[#111827] text-[11px] font-bold inline-flex items-center justify-center gap-0.5 disabled:opacity-50"
+          >
+            <Star className="w-3 h-3" aria-hidden="true" /> Capa
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onAjustar}
+          disabled={desabilitado}
+          aria-label={`Ajustar a foto ${index + 1}`}
+          className="flex-1 min-h-[32px] rounded-md bg-[#111827]/85 text-white text-[11px] font-bold inline-flex items-center justify-center gap-0.5 disabled:opacity-50"
+        >
+          <Pencil className="w-3 h-3" aria-hidden="true" /> Ajustar
+        </button>
+      </div>
+
       {index === 0 && (
         <span className="absolute bottom-0 left-0 right-0 bg-[#F5C842] text-[#111827] text-[11px] font-bold text-center py-0.5">
           CAPA
@@ -124,7 +157,10 @@ export default function GerenciadorFotos({
   desabilitado = false,
   rodape,
   onEnviandoChange,
+  onSubstituir,
+  onCapa,
 }: Props) {
+  const [editando, setEditando] = useState<string | null>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const galeriaRef = useRef<HTMLInputElement>(null)
 
@@ -210,6 +246,12 @@ export default function GerenciadorFotos({
                   removendo={removendo === foto}
                   desabilitado={bloqueado || removendo !== null}
                   onRemover={() => void remover(foto)}
+                  onCapa={() => {
+                    const nova = [foto, ...fotos.filter(f => f !== foto)]
+                    onReordenar(nova)
+                    void onCapa?.(nova)
+                  }}
+                  onAjustar={() => setEditando(foto)}
                 />
               ))}
             </div>
@@ -282,10 +324,23 @@ export default function GerenciadorFotos({
       )}
 
       <p className="text-[#9CA3AF] text-xs mb-3">
-        Arraste pela alça <GripVertical className="inline w-3.5 h-3.5 -mt-0.5" aria-hidden="true" /> para reordenar. A primeira foto é a capa.
+        Arraste pela alça <GripVertical className="inline w-3.5 h-3.5 -mt-0.5" aria-hidden="true" /> para reordenar. Toque em ★ Capa para escolher a foto principal, ou em ✎ Ajustar para cortar e centralizar.
       </p>
 
       {rodape}
+
+      <EditorFoto
+        aberto={editando !== null}
+        url={editando}
+        numero={editando ? fotos.indexOf(editando) + 1 : 0}
+        lojaId={lojaId}
+        onFechar={() => setEditando(null)}
+        onSalvo={async nova => {
+          if (!editando) return
+          if (onSubstituir) await onSubstituir(editando, nova)
+          else onReordenar(fotos.map(f => (f === editando ? nova : f)))
+        }}
+      />
     </div>
   )
 }

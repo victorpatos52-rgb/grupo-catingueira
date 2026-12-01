@@ -324,3 +324,109 @@ export function textoProgresso(p: ProgressoUpload | null): string {
   const prefixo = p.total > 1 ? `Foto ${p.atual}/${p.total}: ` : ''
   return p.etapa === 'preparando' ? `${prefixo}reduzindo...` : `${prefixo}enviando ${p.percentual}%`
 }
+
+// ─── Ajuste de foto (cortar / centralizar / girar) — Fase B ───────────────────
+
+export interface AjusteFoto {
+  /** Deslocamento do centro da imagem em relação ao centro da moldura, em fração da moldura (-1..1). */
+  dx: number
+  dy: number
+  /** 1 = a imagem cobre a moldura exatamente; até 3. */
+  zoom: number
+  /** 0, 90, 180 ou 270. */
+  rotacao: number
+}
+
+/** Saída no formato dos cards do site (4:3). */
+export const PROPORCAO_AJUSTE = 4 / 3
+const LARGURA_AJUSTE = 1600
+
+/** Carrega a imagem do Storage com CORS liberado (para poder desenhar no canvas). */
+export function carregarImagemRemota(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('não foi possível abrir a foto para ajustar — verifique a internet e tente de novo'))
+    // Parâmetro evita usar uma cópia do cache baixada sem CORS.
+    img.src = `${url}${url.includes('?') ? '&' : '?'}ajuste=1`
+  })
+}
+
+/**
+ * Desenha a foto ajustada num canvas do tamanho pedido. Mesma conta usada na
+ * pré-visualização do editor (EditorFoto), então o que se vê é o que se salva.
+ */
+export function desenharAjuste(ctx: CanvasRenderingContext2D, img: HTMLImageElement, largura: number, altura: number, a: AjusteFoto) {
+  const girada = a.rotacao % 180 !== 0
+  const iw = girada ? img.naturalHeight : img.naturalWidth
+  const ih = girada ? img.naturalWidth : img.naturalHeight
+  const escala = Math.max(largura / iw, altura / ih) * a.zoom
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, largura, altura)
+  ctx.save()
+  ctx.translate(largura / 2 + a.dx * largura, altura / 2 + a.dy * altura)
+  ctx.rotate((a.rotacao * Math.PI) / 180)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, (-img.naturalWidth * escala) / 2, (-img.naturalHeight * escala) / 2, img.naturalWidth * escala, img.naturalHeight * escala)
+  ctx.restore()
+}
+
+/** Limita o deslocamento para a imagem sempre cobrir a moldura (sem faixa branca). */
+export function limitarAjuste(img: HTMLImageElement, a: AjusteFoto, proporcao = PROPORCAO_AJUSTE): AjusteFoto {
+  const girada = a.rotacao % 180 !== 0
+  const iw = girada ? img.naturalHeight : img.naturalWidth
+  const ih = girada ? img.naturalWidth : img.naturalHeight
+  // Moldura de largura 1 e altura 1/proporcao.
+  const W = 1
+  const H = 1 / proporcao
+  const escala = Math.max(W / iw, H / ih) * a.zoom
+  const sobraX = Math.max(0, (iw * escala - W) / 2) / W
+  const sobraY = Math.max(0, (ih * escala - H) / 2) / H
+  return {
+    ...a,
+    dx: Math.min(sobraX, Math.max(-sobraX, a.dx)),
+    dy: Math.min(sobraY, Math.max(-sobraY, a.dy)),
+  }
+}
+
+async function canvasParaBlob(img: HTMLImageElement, largura: number, a: AjusteFoto, tipo: 'image/jpeg' | 'image/webp', qualidade: number): Promise<Blob> {
+  const altura = Math.round(largura / PROPORCAO_AJUSTE)
+  const canvas = document.createElement('canvas')
+  canvas.width = largura
+  canvas.height = altura
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('o navegador não conseguiu processar a imagem — tente de novo')
+  desenharAjuste(ctx, img, largura, altura, a)
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, tipo, qualidade))
+  canvas.width = 0
+  canvas.height = 0
+  if (!blob) throw new Error('o navegador não conseguiu converter a imagem — tente de novo')
+  return blob
+}
+
+/**
+ * Gera a foto ajustada (1600×1200 JPEG + miniatura) e envia como ARQUIVO NOVO
+ * na pasta da loja. A original não é apagada (dá para desfazer).
+ */
+export async function enviarFotoAjustada(lojaId: string, img: HTMLImageElement, ajuste: AjusteFoto): Promise<string> {
+  const supabase = createClient()
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error(MSG_SESSAO)
+
+  const principal = await canvasParaBlob(img, LARGURA_AJUSTE, ajuste, 'image/jpeg', QUALIDADE_JPEG_PADRAO)
+  let miniatura: Blob | null = null
+  try {
+    miniatura = await canvasParaBlob(img, LADO_MINIATURA, ajuste, 'image/webp', QUALIDADE_MINIATURA)
+    if (miniatura.type !== 'image/webp') miniatura = await canvasParaBlob(img, LADO_MINIATURA, ajuste, 'image/jpeg', QUALIDADE_MINIATURA)
+  } catch {
+    miniatura = null
+  }
+
+  const caminho = `${lojaId}/${nomeAleatorio()}.jpg`
+  await enviarBlob(caminho, principal, session.access_token, () => {})
+  if (miniatura) {
+    await enviarBlob(caminhoMiniatura(caminho), miniatura, session.access_token, () => {}).catch(() => {})
+  }
+  return supabase.storage.from(BUCKET_FOTOS).getPublicUrl(caminho).data.publicUrl
+}

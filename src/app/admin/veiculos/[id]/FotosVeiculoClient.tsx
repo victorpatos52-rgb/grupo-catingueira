@@ -91,6 +91,15 @@ export default function FotosVeiculoClient({ veiculoId, lojaId, fotosIniciais }:
         onReordenar={onReordenar}
         desabilitado={salvando}
         onEnviandoChange={setEnviando}
+        onSubstituir={async (antiga, nova) => {
+          const lista = fotosRef.current.map(f => (f === antiga ? nova : f))
+          setFotos(lista)
+          await salvarLista(lista)
+        }}
+        onCapa={async lista => {
+          setFotos(lista)
+          await salvarLista(lista).catch(() => setOrdemAlterada(true))
+        }}
         rodape={
           <>
             {erroSalvar && (
