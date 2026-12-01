@@ -133,19 +133,26 @@ export function buscarEstoque(
   )()
 }
 
-/** Veículo da página pública (null se não estiver disponível). */
-export function buscarVeiculoPublico(id: string): Promise<VeiculoPublico | null> {
+export type VeiculoPagina = VeiculoPublico & { vendido_em: string | null }
+
+/**
+ * Veículo da página pública: disponível, reservado ou vendido há até 30 dias
+ * (view veiculos_pagina_publica, migration 029). Vendido aparece com a tarja
+ * "VENDIDO" para continuar atraindo visita pela busca/QR, mas não entra nas
+ * listas do site (home/estoque continuam só com disponíveis).
+ */
+export function buscarVeiculoPublico(id: string): Promise<VeiculoPagina | null> {
   return unstable_cache(
     async () => {
       const { data, error } = await publicSupabase()
-        .from(VIEW_VEICULOS_PUBLICOS)
-        .select(SELECT_VEICULO_PUBLICO)
+        .from('veiculos_pagina_publica')
+        .select(`${SELECT_VEICULO_PUBLICO}, vendido_em`)
         .eq('id', id)
         .maybeSingle()
       if (error) throw new Error(`[veiculo] ${error.message}`)
-      return (data as unknown as VeiculoPublico | null) ?? null
+      return (data as unknown as VeiculoPagina | null) ?? null
     },
-    ['veiculo', id],
+    ['veiculo-pagina', id],
     { tags: [TAG_VEICULOS, tagVeiculo(id)], revalidate: REVALIDATE_S }
   )()
 }

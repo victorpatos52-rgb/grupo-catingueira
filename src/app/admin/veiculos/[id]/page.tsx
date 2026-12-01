@@ -9,6 +9,7 @@ import ExcluirVeiculoButton from '@/components/admin/ExcluirVeiculoButton'
 import TransferirVeiculoButton from '@/components/admin/TransferirVeiculoButton'
 import PublicarVeiculoButton from '@/components/admin/PublicarVeiculoButton'
 import VeiculoTabs, { type Aba } from './VeiculoTabs'
+import { nomesOpcionaisLoja } from '@/lib/opcionais'
 import type { AnexoComUrl } from './DocumentacaoVeiculoClient'
 import type { Veiculo, UsuarioPerfil, FinanceiroVeiculo, CustoManutencao, VeiculoAquisicao, Anexo, VistoriaVeiculo, VeiculoTransferencia } from '@/types'
 
@@ -167,6 +168,8 @@ export default async function EditarVeiculoPage({
     })
   )
 
+  const opcionaisLoja = await nomesOpcionaisLoja(lojaId)
+
   return (
     <div className="p-6 md:p-8 max-w-4xl">
       <div className="mb-8">
@@ -241,6 +244,7 @@ export default async function EditarVeiculoPage({
         lojaCadastroNome={lojaCadastroNome}
         vistoriaDisponivel={vistoriaDisponivel}
         abaInicial={abaInicial}
+        opcionaisDisponiveis={opcionaisLoja}
       />
     </div>
   )

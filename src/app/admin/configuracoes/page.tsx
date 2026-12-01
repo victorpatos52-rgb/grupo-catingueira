@@ -6,6 +6,9 @@ import { getLoja } from '@/lib/getLoja'
 import type { UsuarioPerfil } from '@/types'
 import ConfiguracoesClient from './ConfiguracoesClient'
 import IntegracoesSection from './IntegracoesSection'
+import OpcionaisSection from './OpcionaisSection'
+import { obterLojaAtivaId } from '@/lib/loja-ativa'
+import { listarOpcionaisLoja } from '@/lib/opcionais'
 
 export default async function ConfiguracoesPage({
   searchParams,
@@ -33,9 +36,23 @@ export default async function ConfiguracoesPage({
     olxAutorizadoEm = data?.autorizado_em ?? null
   }
 
+  // Opcionais são da loja ATIVA do painel (seletor), como o resto da tela.
+  const lojaAtivaId = await obterLojaAtivaId(perfil)
+  const [opcionais, { data: lojaAtiva }] = await Promise.all([
+    listarOpcionaisLoja(lojaAtivaId, { incluirInativos: true }),
+    adminSupabase().from('lojas').select('nome').eq('id', lojaAtivaId).maybeSingle(),
+  ])
+
   return (
     <div className="space-y-6">
       <ConfiguracoesClient />
+      <div className="max-w-3xl">
+        <OpcionaisSection
+          lojaId={lojaAtivaId}
+          lojaNome={lojaAtiva?.nome ?? ''}
+          opcionais={opcionais.filter(o => !o.id.startsWith('padrao-')).map(({ id, nome, ativo }) => ({ id, nome, ativo }))}
+        />
+      </div>
       <IntegracoesSection
         lojaDominio={lojaDominio ? { id: lojaDominio.id, nome: lojaDominio.nome } : null}
         olxAutorizadoEm={olxAutorizadoEm}

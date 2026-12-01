@@ -458,6 +458,8 @@ export async function updateLojaSettings(
     maps_url: string | null
     imagens_landing?: ImagensLanding | null
     favicon_url?: string | null
+    ficha_pagamento?: string | null
+    ficha_troca?: string | null
   }
 ) {
   // Antes ia pela RLS (usuarios_perfil.loja_id = lojas.id): admin/diretor com
@@ -476,6 +478,7 @@ export async function updateLojaSettings(
   const camposPermitidos = [
     'nome', 'whatsapp', 'cor_primaria', 'cor_secundaria', 'endereco', 'cidade', 'estado', 'cep',
     'horario', 'sobre', 'missao', 'visao', 'instagram', 'maps_url', 'imagens_landing', 'favicon_url',
+    'ficha_pagamento', 'ficha_troca',
   ] as const
   const atualizacao = Object.fromEntries(
     camposPermitidos.filter(c => c in data).map(c => [c, data[c]])
@@ -2149,4 +2152,86 @@ export async function saveVistoria(
   }
   revalidatePath('/admin/veiculos/' + veiculoId)
   revalidatePath('/admin/veiculos/' + veiculoId + '/vistoria')
+}
+
+
+// ─── OPCIONAIS (cadastro por loja — Fase B) ───────────────────────────────────
+// Gestão (gerente/diretor/admin) edita o cadastro em Configurações. Qualquer
+// usuário que cadastra veículo pode ADICIONAR um opcional novo direto no
+// formulário (fica no cadastro da loja para os próximos carros).
+
+function limparNomeOpcional(nome: string): string {
+  return nome.replace(/\s+/g, ' ').trim().slice(0, 60)
+}
+
+export async function criarOpcional(lojaId: string, nome: string): Promise<ResultadoAcao<{ nome: string }>> {
+  try {
+    const perfil = await exigirAcessoLoja(lojaId, 'Sem permissão para esta loja.')
+    await exigirLojaAtiva(perfil, lojaId)
+    const limpo = limparNomeOpcional(nome)
+    if (!limpo) return { ok: false, erro: 'Digite o nome do opcional.' }
+    const supabase = adminSupabase()
+    const { data: existentes } = await supabase.from('opcionais').select('id, nome, ativo, ordem').eq('loja_id', lojaId)
+    const igual = (existentes ?? []).find(o => o.nome.trim().toLowerCase() === limpo.toLowerCase())
+    if (igual) {
+      if (!igual.ativo) await supabase.from('opcionais').update({ ativo: true }).eq('id', igual.id)
+      revalidatePath('/admin/configuracoes')
+      return { ok: true, nome: igual.nome }
+    }
+    const ordem = Math.max(0, ...(existentes ?? []).map(o => o.ordem ?? 0)) + 1
+    const { error } = await supabase.from('opcionais').insert({ loja_id: lojaId, nome: limpo, ordem })
+    if (error) return { ok: false, erro: 'Não foi possível salvar o opcional.' }
+    revalidatePath('/admin/configuracoes')
+    return { ok: true, nome: limpo }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : 'Erro ao salvar.' }
+  }
+}
+
+async function exigirOpcionalDaLojaGestao(id: string) {
+  const { data } = await adminSupabase().from('opcionais').select('id, loja_id, nome').eq('id', id).maybeSingle()
+  if (!data) throw new Error('Opcional não encontrado.')
+  await exigirPerfil(['gerente', 'diretor', 'admin'], 'Sem permissão para editar os opcionais desta loja.', data.loja_id)
+  return data as { id: string; loja_id: string; nome: string }
+}
+
+/** Renomeia e atualiza o nome nos veículos da loja que já tinham o opcional. */
+export async function renomearOpcional(id: string, novoNome: string): Promise<ResultadoAcao> {
+  try {
+    const op = await exigirOpcionalDaLojaGestao(id)
+    const limpo = limparNomeOpcional(novoNome)
+    if (!limpo) return { ok: false, erro: 'Digite o nome do opcional.' }
+    if (limpo === op.nome) return { ok: true }
+    const supabase = adminSupabase()
+    const { data: dup } = await supabase.from('opcionais').select('id, nome').eq('loja_id', op.loja_id)
+    if ((dup ?? []).some(o => o.id !== id && o.nome.trim().toLowerCase() === limpo.toLowerCase())) {
+      return { ok: false, erro: 'Já existe um opcional com esse nome.' }
+    }
+    const { error } = await supabase.from('opcionais').update({ nome: limpo }).eq('id', id)
+    if (error) return { ok: false, erro: 'Não foi possível renomear.' }
+    const { data: carros } = await supabase
+      .from('veiculos').select('id, opcionais').eq('loja_id', op.loja_id).contains('opcionais', [op.nome])
+    for (const c of (carros ?? []) as { id: string; opcionais: string[] }[]) {
+      const novos = Array.from(new Set(c.opcionais.map(o => (o === op.nome ? limpo : o))))
+      await supabase.from('veiculos').update({ opcionais: novos }).eq('id', c.id)
+    }
+    revalidatePath('/admin/configuracoes')
+    revalidarVeiculosSite(...((carros ?? []) as { id: string }[]).map(c => c.id))
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : 'Erro ao renomear.' }
+  }
+}
+
+/** Ativa/desativa (desativado some da lista para marcar; carros antigos mantêm). */
+export async function definirOpcionalAtivo(id: string, ativo: boolean): Promise<ResultadoAcao> {
+  try {
+    await exigirOpcionalDaLojaGestao(id)
+    const { error } = await adminSupabase().from('opcionais').update({ ativo }).eq('id', id)
+    if (error) return { ok: false, erro: 'Não foi possível salvar.' }
+    revalidatePath('/admin/configuracoes')
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : 'Erro ao salvar.' }
+  }
 }

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { exigirPerfilPagina } from '@/lib/sessao'
 import { obterLojaAtivaId } from '@/lib/loja-ativa'
 import VeiculoForm from '@/components/admin/VeiculoForm'
+import { nomesOpcionaisLoja } from '@/lib/opcionais'
 import type { UsuarioPerfil } from '@/types'
 
 export default async function NovoVeiculoPage() {
@@ -9,6 +10,7 @@ export default async function NovoVeiculoPage() {
   // (lib/sessao.ts) — esta página não fala com o Supabase Auth.
   const p = await exigirPerfilPagina()
   const lojaId = await obterLojaAtivaId(p)
+  const opcionais = await nomesOpcionaisLoja(lojaId)
 
   return (
     <div className="p-6 md:p-8 max-w-4xl">
@@ -26,7 +28,7 @@ export default async function NovoVeiculoPage() {
           Novo Veículo
         </h1>
       </div>
-      <VeiculoForm lojaId={lojaId} />
+      <VeiculoForm lojaId={lojaId} opcionaisDisponiveis={opcionais} />
     </div>
   )
 }

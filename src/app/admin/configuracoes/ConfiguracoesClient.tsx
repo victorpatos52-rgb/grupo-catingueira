@@ -44,6 +44,8 @@ const schema = z.object({
   visao: z.string().optional(),
   instagram: z.string().optional(),
   maps_url: z.string().optional(),
+  ficha_pagamento: z.string().max(200).optional(),
+  ficha_troca: z.string().max(200).optional(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -224,6 +226,8 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
       visao: loja.visao ?? '',
       instagram: loja.instagram ?? '',
       maps_url: loja.maps_url ?? '',
+      ficha_pagamento: loja.ficha_pagamento ?? 'À vista, Pix, financiamento e consórcio',
+      ficha_troca: loja.ficha_troca ?? 'Carro e moto',
     },
   })
 
@@ -322,6 +326,8 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
         visao: data.visao || null,
         instagram: data.instagram || null,
         maps_url: data.maps_url || null,
+        ficha_pagamento: data.ficha_pagamento?.trim() || null,
+        ficha_troca: data.ficha_troca?.trim() || null,
         imagens_landing: { hero: heroUrl || null, secoes: secoesUrls, galeria: galeriaUrls },
         favicon_url: faviconUrl || null,
       })
@@ -427,6 +433,22 @@ function ConfiguracoesForm({ loja }: { loja: Loja }) {
           <div>
             <label className={labelClass}>Visão</label>
             <textarea {...register('visao')} rows={2} className={`${inputClass} resize-none`} />
+          </div>
+        </div>
+      </div>
+
+      {/* Textos da ficha impressa */}
+      <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
+        <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-1">Ficha impressa do veículo</h2>
+        <p className="text-[#9CA3AF] text-xs mb-4">Textos que saem na ficha de todos os carros desta loja.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>Forma de pagamento</label>
+            <input {...register('ficha_pagamento')} className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass}>Troca em veículo</label>
+            <input {...register('ficha_troca')} className={inputClass} />
           </div>
         </div>
       </div>

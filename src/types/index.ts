@@ -37,6 +37,8 @@ export interface Loja {
   visao: string | null
   horario: string | null
   instagram: string | null
+  ficha_pagamento?: string | null
+  ficha_troca?: string | null
   /** Migration 014, aplicada. Ver src/lib/landing-images.ts. */
   imagens_landing?: ImagensLanding | null
   created_at: string

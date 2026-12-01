@@ -28,9 +28,10 @@ interface Props {
   /** false quando a tabela de vistoria não existe no banco. */
   vistoriaDisponivel: boolean
   abaInicial?: Aba
+  opcionaisDisponiveis?: string[]
 }
 
-export default function VeiculoTabs({ veiculo, financeiro, custos, lojaId, podeVerDocumentacao, podeVerFinanceiroCompleto, aquisicao, anexos, vistoria, transferencias, lojaCadastroNome, vistoriaDisponivel, abaInicial }: Props) {
+export default function VeiculoTabs({ veiculo, financeiro, custos, lojaId, podeVerDocumentacao, podeVerFinanceiroCompleto, aquisicao, anexos, vistoria, transferencias, lojaCadastroNome, vistoriaDisponivel, abaInicial, opcionaisDisponiveis }: Props) {
   const [aba, setAba] = useState<Aba>(abaInicial ?? 'dados')
 
   const abas: { id: Aba; label: string }[] = [
@@ -69,7 +70,7 @@ export default function VeiculoTabs({ veiculo, financeiro, custos, lojaId, podeV
             criadoEm={veiculo.created_at}
             transferencias={transferencias}
           />
-          <VeiculoForm veiculo={veiculo} lojaId={lojaId} hideFotos noRedirect />
+          <VeiculoForm veiculo={veiculo} lojaId={lojaId} hideFotos noRedirect opcionaisDisponiveis={opcionaisDisponiveis} />
         </>
       )}
 

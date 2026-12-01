@@ -79,7 +79,20 @@ export default function GaleriaClient({ fotos, titulo, statusLabel, statusCls }:
           )
         })}
 
-        {statusLabel !== 'Disponível' && (
+        {/* Tarja grande na foto: VENDIDO (vermelho) / RESERVADO (amarelo). */}
+        {(statusLabel === 'Vendido' || statusLabel === 'Reservado') && (
+          <div className="absolute inset-0 z-[5] pointer-events-none flex items-center justify-center overflow-hidden">
+            <div className={`absolute inset-0 ${statusLabel === 'Vendido' ? 'bg-black/35' : 'bg-black/15'}`} />
+            <span
+              className={`relative -rotate-12 w-[140%] text-center py-3 md:py-4 font-[family-name:var(--font-barlow-condensed)] font-black uppercase tracking-[0.25em] text-4xl md:text-6xl shadow-2xl ${
+                statusLabel === 'Vendido' ? 'bg-red-600 text-white' : 'bg-amber-400 text-black'
+              }`}
+            >
+              {statusLabel}
+            </span>
+          </div>
+        )}
+        {statusLabel !== 'Disponível' && statusLabel !== 'Vendido' && statusLabel !== 'Reservado' && (
           <span className={`absolute top-3 left-3 z-10 text-xs font-bold uppercase px-3 py-1 rounded-full ${statusCls}`}>
             {statusLabel}
           </span>

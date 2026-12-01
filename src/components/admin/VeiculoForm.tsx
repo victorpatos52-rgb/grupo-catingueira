@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { criarVeiculo, atualizarVeiculo, atualizarDadosVeiculo, descartarFotosNaoSalvas } from '@/app/actions'
+import { criarVeiculo, atualizarVeiculo, atualizarDadosVeiculo, descartarFotosNaoSalvas, criarOpcional } from '@/app/actions'
+import { OPCIONAIS_PADRAO } from '@/lib/opcionais-padrao'
 import { useAdmin } from '@/contexts/AdminContext'
 import VinculoCatalogoOlx from '@/components/admin/VinculoCatalogoOlx'
 import GerenciadorFotos from '@/components/admin/GerenciadorFotos'
@@ -17,13 +18,6 @@ const CONDICAO_LISTA: { valor: 'novo' | 'seminovo' | 'usado'; label: string }[] 
   { valor: 'usado', label: 'Usado' },
 ]
 
-const OPCIONAIS_LISTA = [
-  'Ar-condicionado', 'Direção hidráulica', 'Direção elétrica', 'Vidro elétrico',
-  'Trava elétrica', 'Airbag', 'ABS', 'Câmera de ré', 'Sensor de ré',
-  'Central multimídia', 'Bluetooth', 'GPS', 'Bancos de couro', 'Teto solar',
-  'Rodas de liga leve', 'Farol de milha', 'Farol LED', 'Alarme',
-  'Piloto automático', 'Controle de estabilidade', 'Start/Stop',
-]
 
 const schema = z.object({
   marca: z.string().min(1, 'Obrigatório'),
@@ -93,9 +87,11 @@ interface VeiculoFormProps {
   hideFotos?: boolean
   fotos?: string[]
   noRedirect?: boolean
+  /** Opcionais ativos do cadastro da loja (Configurações → Opcionais). */
+  opcionaisDisponiveis?: string[]
 }
 
-export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosExterna, noRedirect }: VeiculoFormProps) {
+export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosExterna, noRedirect, opcionaisDisponiveis }: VeiculoFormProps) {
   const router = useRouter()
   const { loja, perfil } = useAdmin()
   const isFelizardo = (loja?.dominio ?? '').toLowerCase().includes('felizardo')
@@ -103,6 +99,15 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
 
   const [fotos, setFotos] = useState<string[]>(hideFotos ? (fotosExterna ?? veiculo?.fotos ?? []) : (veiculo?.fotos ?? []))
   const [opcionais, setOpcionais] = useState<string[]>(veiculo?.opcionais ?? [])
+  // Lista para marcar: cadastro da loja + opcionais que o carro já tem e saíram do cadastro.
+  const [listaOpcionais, setListaOpcionais] = useState<string[]>(() => {
+    const base = opcionaisDisponiveis && opcionaisDisponiveis.length > 0 ? opcionaisDisponiveis : OPCIONAIS_PADRAO
+    const extra = (veiculo?.opcionais ?? []).filter(o => !base.some(b => b.toLowerCase() === o.toLowerCase()))
+    return [...base, ...extra]
+  })
+  const [novoOpcional, setNovoOpcional] = useState('')
+  const [salvandoOpcional, setSalvandoOpcional] = useState(false)
+  const [erroOpcional, setErroOpcional] = useState('')
   const [uploading, setUploading] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [salvoOk, setSalvoOk] = useState(false)
@@ -158,6 +163,19 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
       if (!res.ok) throw new Error(res.erro)
     }
     setFotos(prev => prev.filter(f => f !== url))
+  }
+
+  async function adicionarOpcional() {
+    const nome = novoOpcional.trim()
+    if (!nome) return
+    setErroOpcional('')
+    setSalvandoOpcional(true)
+    const r = await criarOpcional(lojaId, nome)
+    setSalvandoOpcional(false)
+    if (!r.ok) { setErroOpcional(r.erro); return }
+    setListaOpcionais(prev => (prev.some(o => o.toLowerCase() === r.nome.toLowerCase()) ? prev : [...prev, r.nome]))
+    setOpcionais(prev => (prev.includes(r.nome) ? prev : [...prev, r.nome]))
+    setNovoOpcional('')
   }
 
   function toggleOpcional(op: string) {
@@ -478,7 +496,7 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
       <div className="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm">
         <h2 className="text-[#111827] font-bold text-sm uppercase tracking-wider mb-4">Opcionais</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-          {OPCIONAIS_LISTA.map(op => (
+          {listaOpcionais.map(op => (
             <label key={op} className="flex items-center gap-2 cursor-pointer group">
               <input
                 type="checkbox"
@@ -490,6 +508,27 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
             </label>
           ))}
         </div>
+        <div className="mt-4 flex gap-2">
+          <input
+            type="text"
+            value={novoOpcional}
+            onChange={e => setNovoOpcional(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void adicionarOpcional() } }}
+            maxLength={60}
+            placeholder="Outro opcional (ex.: Capota marítima)"
+            className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg border border-[#E5E7EB] text-sm focus:outline-none focus:border-[#F5C842]"
+          />
+          <button
+            type="button"
+            onClick={() => void adicionarOpcional()}
+            disabled={salvandoOpcional || !novoOpcional.trim()}
+            className="min-h-[44px] px-4 rounded-lg text-sm font-semibold bg-[#111827] text-white disabled:opacity-40"
+          >
+            {salvandoOpcional ? 'Salvando…' : '+ Adicionar'}
+          </button>
+        </div>
+        {erroOpcional && <p className="text-red-600 text-xs mt-2">{erroOpcional}</p>}
+        <p className="text-[#9CA3AF] text-xs mt-2">O opcional novo fica no cadastro da loja para os próximos carros. Para renomear ou desativar, vá em Configurações → Opcionais.</p>
       </div>
 
       {/* Publicação em canais externos */}

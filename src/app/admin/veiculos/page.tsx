@@ -7,7 +7,7 @@ import { obterLojaAtivaId } from '@/lib/loja-ativa'
 import { formatarPreco, formatarKm } from '@/lib/utils'
 import { NOME_CANAL, pendenciasLojaOlx, pendenciasPublicacao } from '@/lib/publicacao'
 import { filtroOrIlike } from '@/lib/filtro-busca'
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, Printer } from 'lucide-react'
 import type { Veiculo, UsuarioPerfil } from '@/types'
 import MarcaVendidoButton from '@/components/admin/MarcaVendidoButton'
 import VeiculosBuscaClient from './VeiculosBuscaClient'
@@ -299,6 +299,17 @@ export default async function VeiculosAdminPage({
                         >
                           Editar
                         </Link>
+                        <a
+                          href={`/api/pdf/ficha/${v.id}?imprimir=1`}
+                          target="_blank"
+                          rel="noopener"
+                          title="Imprimir ficha"
+                          aria-label={`Imprimir ficha de ${v.marca} ${v.modelo}`}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-[#111] rounded-md border border-[#E5E5E5] hover:border-[#D0D0D0] transition-colors bg-white"
+                        >
+                          <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span className="hidden lg:inline">Ficha</span>
+                        </a>
                         {/* Rascunho nunca aparece no site público — link "Ver" seria um 404 */}
                         {!v.rascunho && (
                           <a
