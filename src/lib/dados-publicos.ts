@@ -90,6 +90,20 @@ export function buscarEstoque(
   }
   const pag = Math.max(1, Math.floor(pagina) || 1)
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function aplicarFiltros<Q extends { ilike: any; or: any; eq: any; gte: any; lte: any }>(q: Q): Q {
+    if (f.marca) q = q.ilike('marca', `%${escaparLike(f.marca)}%`)
+    const filtroBusca = filtroOrIlike(['marca', 'modelo', 'versao'], f.busca)
+    if (filtroBusca) q = q.or(filtroBusca)
+    if (f.cambio) q = q.eq('cambio', f.cambio)
+    if (f.combustivel) q = q.eq('combustivel', f.combustivel)
+    if (f.ano_min !== null) q = q.gte('ano', f.ano_min)
+    if (f.ano_max !== null) q = q.lte('ano', f.ano_max)
+    if (f.preco_min !== null) q = q.gte('preco', f.preco_min)
+    if (f.preco_max !== null) q = q.lte('preco', f.preco_max)
+    return q
+  }
+
   return unstable_cache(
     async () => {
       const inicio = (pag - 1) * POR_PAGINA_ESTOQUE
@@ -100,19 +114,18 @@ export function buscarEstoque(
         .order('created_at', { ascending: false })
         .range(inicio, inicio + POR_PAGINA_ESTOQUE - 1)
 
-      if (f.marca) q = q.ilike('marca', `%${escaparLike(f.marca)}%`)
-      const filtroBusca = filtroOrIlike(['marca', 'modelo', 'versao'], f.busca)
-      if (filtroBusca) q = q.or(filtroBusca)
-      if (f.cambio) q = q.eq('cambio', f.cambio)
-      if (f.combustivel) q = q.eq('combustivel', f.combustivel)
-      if (f.ano_min !== null) q = q.gte('ano', f.ano_min)
-      if (f.ano_max !== null) q = q.lte('ano', f.ano_max)
-      if (f.preco_min !== null) q = q.gte('preco', f.preco_min)
-      if (f.preco_max !== null) q = q.lte('preco', f.preco_max)
+      q = aplicarFiltros(q)
 
       const { data, error, count } = await q
-      // Página além do fim (range inválido) volta erro PGRST103: trata como vazia.
       if (error && error.code !== 'PGRST103') throw new Error(`[estoque] ${error.message}`)
+      if (error) {
+        // Página além do fim (PGRST103): volta vazia, mas com o total real,
+        // para a página poder mandar o visitante à última página.
+        const { count: totalReal } = await aplicarFiltros(
+          publicSupabase().from(VIEW_VEICULOS_PUBLICOS).select('id', { count: 'exact', head: true }).eq('loja_id', lojaId)
+        )
+        return { veiculos: [], total: totalReal ?? 0 }
+      }
       return { veiculos: (data ?? []) as unknown as VeiculoCardDados[], total: count ?? 0 }
     },
     ['estoque', lojaId, JSON.stringify(f), String(pag)],
