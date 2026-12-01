@@ -26,7 +26,8 @@ function formatarData(s: string) {
   return `${d}/${m}/${y}`
 }
 
-export default function VendasClient({ vendas }: Props) {
+export default function VendasClient({ vendas, perfil }: Props) {
+  const ehAdmin = perfil.perfil === 'admin'
   const router = useRouter()
   const [filtro, setFiltro] = useState<FiltroStatus>('todas')
   const [deletandoId, setDeletandoId] = useState<string | null>(null)
@@ -34,7 +35,10 @@ export default function VendasClient({ vendas }: Props) {
   const filtradas = filtro === 'todas' ? vendas : vendas.filter(v => v.status === filtro)
 
   async function handleDeletar(venda: Venda) {
-    if (!confirm(`Deletar a venda de "${venda.comprador_nome}"? Esta ação não pode ser desfeita.`)) return
+    const aviso = venda.status === 'finalizada'
+      ? `Apagar a venda FINALIZADA de "${venda.comprador_nome}"?\n\nO carro volta para Disponível no estoque e no site. Pagamentos e promissórias desta venda serão apagados. Carros recebidos na troca continuam no estoque.\n\nEsta ação não pode ser desfeita.`
+      : `Apagar o rascunho de venda de "${venda.comprador_nome}"? Esta ação não pode ser desfeita.`
+    if (!confirm(aviso)) return
     setDeletandoId(venda.id)
     try {
       await deletarVenda(venda.id)
@@ -147,7 +151,7 @@ export default function VendasClient({ vendas }: Props) {
                     >
                       <Printer className="w-3.5 h-3.5" aria-hidden="true" /> Imprimir
                     </a>
-                    <button
+                    {(rascunho || ehAdmin) && <button
                       type="button"
                       onClick={() => handleDeletar(venda)}
                       disabled={deletandoId === venda.id}
@@ -155,7 +159,7 @@ export default function VendasClient({ vendas }: Props) {
                       className="w-12 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 disabled:opacity-50"
                     >
                       {deletandoId === venda.id ? '…' : <Trash2 className="w-4 h-4" aria-hidden="true" />}
-                    </button>
+                    </button>}
                   </div>
                 </li>
               )
@@ -269,13 +273,13 @@ export default function VendasClient({ vendas }: Props) {
                         >
                           Imprimir
                         </a>
-                        <button
+                        {(venda.status === 'rascunho' || ehAdmin) && <button
                           onClick={() => handleDeletar(venda)}
                           disabled={deletandoId === venda.id}
                           className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-red-600 rounded-lg border border-[#E5E7EB] hover:border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50 whitespace-nowrap"
                         >
                           {deletandoId === venda.id ? '...' : 'Deletar'}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

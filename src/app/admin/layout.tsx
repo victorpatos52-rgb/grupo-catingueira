@@ -5,6 +5,11 @@ import { AdminProvider } from '@/contexts/AdminContext'
 import type { Loja, UsuarioPerfil } from '@/types'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import AdminBottomBar from '@/components/admin/AdminBottomBar'
+import TituloPainel from '@/components/admin/TituloPainel'
+import type { Metadata } from 'next'
+
+// Painel nunca deve aparecer no Google.
+export const metadata: Metadata = { title: { absolute: 'Painel' }, robots: { index: false, follow: false } }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // Sessão validada pelo proxy; perfil lido uma vez por requisição
@@ -42,6 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </main>
       </div>
       <AdminBottomBar perfil={perfil} loja={lojaAtiva} lojas={lojas} />
+      <TituloPainel loja={lojaAtiva?.nome ?? null} />
     </AdminProvider>
   )
 }

@@ -1842,13 +1842,47 @@ export async function publicarVeiculo(veiculoId: string): Promise<void> {
   revalidarVeiculosSite(veiculoId)
 }
 
+// Rascunho: qualquer um com acesso a Vendas apaga. Venda FINALIZADA: só o
+// admin, e o carro volta para "disponível" (antes ficava "vendido" sem venda
+// nenhuma). Carros recebidos na troca continuam no estoque.
 export async function deletarVenda(vendaId: string): Promise<void> {
   const supabase = adminSupabase()
-  const { data: venda } = await supabase.from('vendas').select('loja_id').eq('id', vendaId).single()
+  const { data: venda } = await supabase
+    .from('vendas')
+    .select('loja_id, status, veiculo_id')
+    .eq('id', vendaId)
+    .single()
   if (!venda) throw new Error('Venda não encontrada.')
   await exigirAcessoVendaLoja(venda.loja_id)
+
+  const finalizada = venda.status === 'finalizada'
+  if (finalizada) {
+    const perfil = await exigirUsuarioAtivo()
+    if (perfil.perfil !== 'admin') {
+      throw new Error('Só o administrador pode apagar uma venda finalizada.')
+    }
+  }
+
   const { error } = await supabase.from('vendas').delete().eq('id', vendaId)
   if (error) throw new Error(error.message)
+
+  if (finalizada && venda.veiculo_id) {
+    // Só devolve ao estoque se não houver outra venda finalizada do mesmo carro.
+    const { count } = await supabase
+      .from('vendas')
+      .select('id', { count: 'exact', head: true })
+      .eq('veiculo_id', venda.veiculo_id)
+      .eq('status', 'finalizada')
+    if (!count) {
+      await supabase
+        .from('veiculos')
+        .update({ status: 'disponivel' })
+        .eq('id', venda.veiculo_id)
+        .eq('status', 'vendido')
+    }
+    revalidatePath('/admin/veiculos')
+    revalidarVeiculosSite(venda.veiculo_id)
+  }
   revalidatePath('/admin/vendas')
 }
 
