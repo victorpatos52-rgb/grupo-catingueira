@@ -68,3 +68,12 @@ export function descricaoCurta(texto: string | null | undefined, fallback: strin
 export function jsonLd(dados: unknown): string {
   return JSON.stringify(dados).replace(/</g, '\\u003c')
 }
+
+/** Link "Como chegar" no Google Maps (rota até a loja). */
+export function comoChegarUrl(loja: Pick<Loja, 'maps_url' | 'endereco' | 'cidade' | 'estado' | 'nome'>): string {
+  const maps = (loja.maps_url ?? '').trim()
+  // Link comum do Maps (não o de "incorporar") abre direto.
+  if (/^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(maps) && !/\/embed/i.test(maps)) return maps
+  const destino = [loja.nome, loja.endereco, loja.cidade, loja.estado].filter(Boolean).join(', ')
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}`
+}

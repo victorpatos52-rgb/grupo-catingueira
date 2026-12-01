@@ -4,6 +4,8 @@ import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
 import { formatarPreco } from '@/lib/utils'
 import { caminhoVeiculo } from '@/lib/seo'
+import { ehNovo } from '@/lib/selo-novo'
+import { getTenantLogoUrl } from '@/lib/tenant-assets'
 import type { Loja } from '@/types'
 import type { VeiculoCardDados } from '@/lib/dados-publicos'
 
@@ -13,7 +15,7 @@ import type { VeiculoCardDados } from '@/lib/dados-publicos'
 
 interface VeiculoCardProps {
   veiculo: VeiculoCardDados
-  loja: Pick<Loja, 'whatsapp'>
+  loja: Pick<Loja, 'whatsapp'> & { logo_url?: string | null; favicon_url?: string | null }
   /** Atraso da animação de entrada, em segundos. */
   delay?: number
 }
@@ -22,6 +24,7 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
   const capa = veiculo.fotos?.[0] ?? null
   const temOferta = !!veiculo.valor_oferta && veiculo.valor_oferta < veiculo.preco
   const href = caminhoVeiculo(veiculo)
+  const novo = ehNovo(veiculo.created_at)
 
   return (
     <div
@@ -50,7 +53,19 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
           </div>
         )}
 
-        {veiculo.status === 'reservado' && (
+        {novo && (
+          <span className="absolute top-3 left-3 z-[2] inline-flex items-center gap-1.5 rounded-full bg-[#111] pl-1 pr-2.5 py-1 shadow-md">
+            <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={loja.favicon_url || getTenantLogoUrl({ logo_url: loja.logo_url ?? null })} alt="" className="w-[18px] h-[18px] object-contain" />
+            </span>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.15em]" style={{ color: 'var(--cor-primaria)' }}>
+              Novo
+            </span>
+          </span>
+        )}
+
+        {veiculo.status === 'reservado' && !novo && (
           <span
             className="absolute top-3 left-3 text-[10px] font-bold uppercase px-2.5 py-1 rounded tracking-widest text-[#3D3D3D]"
             style={{ backgroundColor: 'var(--cor-primaria)' }}

@@ -3,6 +3,7 @@ import { publicSupabase } from '@/lib/supabase-server'
 import { SELECT_VEICULO_PUBLICO, VIEW_VEICULOS_PUBLICOS, type VeiculoPublico } from '@/lib/veiculos-publicos'
 import { escaparLike, filtroOrIlike, normalizarTermoBusca } from '@/lib/filtro-busca'
 import { TAG_VEICULOS, tagVeiculo, tagVeiculos } from '@/lib/cache-tags'
+import { ehNovo } from '@/lib/selo-novo'
 
 // Leituras do site público com cache por loja (Fase 2 parte B).
 //
@@ -209,6 +210,32 @@ export function buscarMarcasDisponiveis(lojaId: string): Promise<{ marca: string
         .sort((a, b) => a.marca.localeCompare(b.marca, 'pt-BR'))
     },
     ['marcas-disponiveis', lojaId],
+    { tags: [TAG_VEICULOS, tagVeiculos(lojaId)], revalidate: REVALIDATE_S }
+  )()
+}
+
+
+/**
+ * Carros da home (todos os disponíveis da loja, até 60) na ordem: recém-
+ * cadastrados (selo NOVO) primeiro, depois destaques, depois os mais recentes.
+ * O filtro por marca da home trabalha em cima desta lista.
+ */
+export function buscarEstoqueHome(lojaId: string): Promise<VeiculoCardDados[]> {
+  return unstable_cache(
+    async () => {
+      const { data, error } = await publicSupabase()
+        .from(VIEW_VEICULOS_PUBLICOS)
+        .select(SELECT_CARD)
+        .eq('loja_id', lojaId)
+        .order('created_at', { ascending: false })
+        .limit(60)
+      if (error) throw new Error(`[home] estoque: ${error.message}`)
+      const lista = (data ?? []) as unknown as VeiculoCardDados[]
+      const agora = Date.now()
+      const peso = (v: VeiculoCardDados) => (ehNovo(v.created_at, agora) ? 0 : v.destaque ? 1 : 2)
+      return [...lista].sort((a, b) => peso(a) - peso(b) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    },
+    ['home-estoque', lojaId],
     { tags: [TAG_VEICULOS, tagVeiculos(lojaId)], revalidate: REVALIDATE_S }
   )()
 }

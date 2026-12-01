@@ -2,7 +2,7 @@ import { getLoja } from '@/lib/getLoja'
 import HomeCatingueira from '@/components/home/HomeCatingueira'
 import HomeFelizardo from '@/components/home/HomeFelizardo'
 import { buildWaHref, formatWA } from '@/lib/whatsapp'
-import { buscarDestaquesHome, type VeiculoCardDados } from '@/lib/dados-publicos'
+import { buscarEstoqueHome, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 export async function generateMetadata() {
   const loja = await getLoja()
@@ -23,7 +23,7 @@ export default async function HomePage() {
   let destaques: VeiculoCardDados[] = []
   if (loja) {
     try {
-      destaques = await buscarDestaquesHome(loja.id)
+      destaques = await buscarEstoqueHome(loja.id)
     } catch (err) {
       console.error('[HomePage] erro ao buscar destaques:', err)
     }

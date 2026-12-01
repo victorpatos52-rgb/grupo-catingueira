@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Award, CheckCircle, CreditCard, Handshake, MapPin, Clock } from 'lucide-react'
-import VeiculoCard from '@/components/veiculo/VeiculoCard'
+import HomeEstoqueGrid from '@/components/home/HomeEstoqueGrid'
+import { comoChegarUrl, instagramUrl } from '@/lib/seo'
 import AnimatedSection from '@/components/ui/AnimatedSection'
 import WaIcon from '@/components/ui/WaIcon'
 import LandingImage from '@/components/ui/LandingImage'
@@ -54,6 +55,8 @@ const DIFERENCIAIS = [
 ]
 
 export default function HomeCatingueira({ loja, destaques, waHref, waDisplay }: Props) {
+  const igHref = instagramUrl(loja.instagram)
+  const mapaHref = comoChegarUrl(loja)
   const endereco = loja?.endereco ?? 'BR 230, KM 334 — São Sebastião, Patos - PB'
   const horarioLinhas = (loja?.horario ?? 'Seg a Sex: 8h às 18h | Sáb: 8h às 13h').split(' | ')
   const galeria = getGaleriaImages(loja)
@@ -112,7 +115,7 @@ export default function HomeCatingueira({ loja, destaques, waHref, waDisplay }: 
               A revenda multimarcas de confiança do sertão da Paraíba. Veículos seminovos selecionados com procedência e qualidade comprovada.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
               <Link
                 href="/estoque"
                 className="inline-flex items-center justify-center px-8 py-4 font-black text-sm uppercase tracking-wider transition-all hover:brightness-95 active:brightness-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:ring-white"
@@ -124,10 +127,20 @@ export default function HomeCatingueira({ loja, destaques, waHref, waDisplay }: 
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-8 py-4 border border-white text-white font-black text-sm uppercase tracking-wider hover:bg-white/10 active:bg-white/20 active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:ring-white"
+                className="inline-flex items-center justify-center gap-2 px-6 py-4 text-white font-black text-sm uppercase tracking-wider active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white bg-[#25D366] hover:brightness-95"
               >
                 <WaIcon size={16} />
                 WHATSAPP
+              </a>
+              {igHref && (
+                <a href={igHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-4 text-white font-black text-sm uppercase tracking-wider active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white border border-white hover:bg-white/10">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
+                  INSTAGRAM
+                </a>
+              )}
+              <a href={mapaHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-4 text-white font-black text-sm uppercase tracking-wider active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white border border-white hover:bg-white/10">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                COMO CHEGAR
               </a>
             </div>
           </AnimatedSection>
@@ -202,11 +215,7 @@ export default function HomeCatingueira({ loja, destaques, waHref, waDisplay }: 
           </AnimatedSection>
 
           {destaques.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {destaques.map((v, i) => (
-                <VeiculoCard key={v.id} veiculo={v} loja={loja} delay={i * 0.08} />
-              ))}
-            </div>
+            <HomeEstoqueGrid veiculos={destaques} loja={loja} tema="escuro" />
           ) : (
             <AnimatedSection>
               <div className="flex flex-col items-center justify-center py-20 border border-white/10">

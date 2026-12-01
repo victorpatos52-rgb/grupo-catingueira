@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ShieldCheck, CreditCard, Users, Award, CheckCircle, Handshake } from 'lucide-react'
-import VeiculoCard from '@/components/veiculo/VeiculoCard'
+import HomeEstoqueGrid from '@/components/home/HomeEstoqueGrid'
+import { comoChegarUrl, instagramUrl } from '@/lib/seo'
 import AnimatedSection from '@/components/ui/AnimatedSection'
 import WaIcon from '@/components/ui/WaIcon'
 import LandingImage from '@/components/ui/LandingImage'
@@ -48,6 +49,8 @@ const DIFERENCIAIS = [
 ]
 
 export default function HomeFelizardo({ loja, destaques, waHref, waDisplay, sobreTexto }: Props) {
+  const igHref = instagramUrl(loja.instagram)
+  const mapaHref = comoChegarUrl(loja)
   const galeria = getGaleriaImages(loja)
 
   return (
@@ -105,7 +108,7 @@ export default function HomeFelizardo({ loja, destaques, waHref, waDisplay, sobr
                 A Felizardo Veículos combina tradição familiar e inovação para oferecer a melhor experiência em seminovos de Patos e região.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 mb-6">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-6">
                 <Link
                   href="/estoque"
                   className="inline-flex items-center justify-center px-7 py-3.5 rounded-full font-bold text-sm uppercase tracking-wider text-white hover:brightness-110 active:brightness-90 active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:ring-white"
@@ -121,6 +124,16 @@ export default function HomeFelizardo({ loja, destaques, waHref, waDisplay, sobr
                 >
                   <WaIcon size={16} />
                   WHATSAPP
+                </a>
+                {igHref && (
+                  <a href={igHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-bold text-sm uppercase tracking-wider active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white border-2 border-[#0D1B2A] text-[#0D1B2A] hover:bg-[#0D1B2A] hover:text-white">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
+                    INSTAGRAM
+                  </a>
+                )}
+                <a href={mapaHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-bold text-sm uppercase tracking-wider active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white border-2 border-[#0D1B2A] text-[#0D1B2A] hover:bg-[#0D1B2A] hover:text-white">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                  COMO CHEGAR
                 </a>
               </div>
 
@@ -194,11 +207,7 @@ export default function HomeFelizardo({ loja, destaques, waHref, waDisplay, sobr
           </AnimatedSection>
 
           {destaques.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {destaques.map((v, i) => (
-                <VeiculoCard key={v.id} veiculo={v} loja={loja} delay={i * 0.08} />
-              ))}
-            </div>
+            <HomeEstoqueGrid veiculos={destaques} loja={loja} tema="claro" />
           ) : (
             <AnimatedSection>
               <div
