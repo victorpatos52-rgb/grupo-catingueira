@@ -87,7 +87,7 @@ export default async function EstoquePage({
 
       {/* ── Layout sidebar + grid ── */}
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row gap-6 items-start">
+        <div className="flex flex-col md:flex-row gap-6 md:items-start">
           {/* Sidebar */}
           <aside className="w-full md:w-[240px] shrink-0 md:sticky md:top-[86px]">
             <Suspense>
