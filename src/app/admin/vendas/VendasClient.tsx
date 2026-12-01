@@ -194,7 +194,7 @@ export default function VendasClient({ vendas }: Props) {
                             alt=""
                             width={48}
                             height={36}
-                            className="object-cover rounded-lg shrink-0 bg-[#F3F4F6]"
+                            className="w-12 h-9 object-cover rounded-lg shrink-0 bg-[#F3F4F6]"
                           />
                         ) : (
                           <div className="w-12 h-9 rounded-lg bg-[#F3F4F6] shrink-0 flex items-center justify-center">
