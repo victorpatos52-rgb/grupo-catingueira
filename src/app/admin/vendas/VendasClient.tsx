@@ -171,7 +171,7 @@ export default function VendasClient({ vendas, perfil }: Props) {
               <thead>
                 <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
                   {['Veículo', 'Comprador', 'Valor', 'Vendedor', 'Data', 'Status'].map(t => (
-                    <th key={t} className="text-left px-3 py-2.5 text-[#9CA3AF] font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">{t}</th>
+                    <th key={t} className={`text-left px-3 py-2.5 text-[#9CA3AF] font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap ${t === 'Vendedor' ? 'hidden xl:table-cell' : ''}`}>{t}</th>
                   ))}
                   <th className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
@@ -198,11 +198,11 @@ export default function VendasClient({ vendas, perfil }: Props) {
                         </div>
                       </td>
                       <td className="px-3 py-2">
-                        <p className="text-[#111] text-[13px] truncate max-w-[180px]" title={venda.comprador_nome}>{venda.comprador_nome}</p>
+                        <p className="text-[#111] text-[13px] truncate max-w-[140px] xl:max-w-[200px]" title={venda.comprador_nome}>{venda.comprador_nome}</p>
                         {venda.comprador_cpf && <p className="text-[#9CA3AF] text-[11px]">{venda.comprador_cpf}</p>}
                       </td>
                       <td className="px-3 py-2 text-[#111] font-semibold text-[13px] whitespace-nowrap">{formatarPreco(venda.valor_venda)}</td>
-                      <td className="px-3 py-2 text-[#6B7280] text-[13px] whitespace-nowrap">{venda.vendedor?.nome ?? '—'}</td>
+                      <td className="px-3 py-2 text-[#6B7280] text-[13px] whitespace-nowrap hidden xl:table-cell">{venda.vendedor?.nome ?? '—'}</td>
                       <td className="px-3 py-2 text-[#6B7280] text-[13px] whitespace-nowrap">{formatarData(venda.data_venda)}</td>
                       <td className="px-3 py-2">
                         <span className={`text-xs px-2.5 py-1 rounded-full font-semibold border whitespace-nowrap ${
