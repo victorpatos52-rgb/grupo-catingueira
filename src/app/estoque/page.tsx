@@ -4,6 +4,7 @@ import VeiculoCard from '@/components/veiculo/VeiculoCard'
 import VeiculoFiltros from '@/components/veiculo/VeiculoFiltros'
 import { Car } from 'lucide-react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { buscarEstoque, POR_PAGINA_ESTOQUE, type FiltrosEstoque, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 export async function generateMetadata() {
@@ -50,6 +51,10 @@ export default async function EstoquePage({
     const s = qs.toString()
     return s ? `/estoque?${s}` : '/estoque'
   }
+
+  // Página além do fim (ex.: link antigo ?pagina=3 depois que o estoque
+  // diminuiu): manda para a última página em vez de mostrar "nenhum veículo".
+  if (total > 0 && paginaPedida > totalPaginas) redirect(hrefPagina(totalPaginas))
 
   return (
     <main className="min-h-screen bg-[#F8F8F8]">
