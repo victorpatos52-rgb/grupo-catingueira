@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase'
 import { useLoja } from '@/contexts/LojaContext'
 import { telaInicial } from '@/lib/tela-inicial'
+import { corTextoSobre } from '@/lib/cores'
 
 const schema = z.object({
   email: z.string().email('Email inválido'),
@@ -150,8 +151,9 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={carregando}
-              className="w-full py-3 rounded-xl font-bold text-sm uppercase tracking-wider text-[#111] transition-all hover:brightness-95 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed mt-1"
-              style={{ backgroundColor: '#F5C842' }}
+              className="w-full py-3 rounded-xl font-bold text-sm uppercase tracking-wider transition-all hover:brightness-95 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed mt-1"
+              // Cor da loja do domínio (antes era sempre o amarelo da Catingueira).
+              style={{ backgroundColor: loja?.cor_primaria || '#F5C842', color: corTextoSobre(loja?.cor_primaria || '#F5C842') }}
             >
               {carregando ? 'Entrando...' : 'Entrar'}
             </button>
