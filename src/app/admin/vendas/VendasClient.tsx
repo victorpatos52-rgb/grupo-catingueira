@@ -170,120 +170,86 @@ export default function VendasClient({ vendas, perfil }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap hidden lg:table-cell">Nº</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Veículo</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Comprador</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Valor</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Vendedor</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Data</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Status</th>
-                  <th className="text-left px-4 py-3 text-[#9CA3AF] font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Ações</th>
+                  {['Veículo', 'Comprador', 'Valor', 'Vendedor', 'Data', 'Status'].map(t => (
+                    <th key={t} className="text-left px-3 py-2.5 text-[#9CA3AF] font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">{t}</th>
+                  ))}
+                  <th className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F3F4F6]">
-                {filtradas.map(venda => (
-                  <tr key={venda.id} className="hover:bg-[#FAFAFA] transition-colors">
-
-                    {/* Número */}
-                    <td className="px-4 py-3 text-[#6B7280] text-xs font-medium whitespace-nowrap hidden lg:table-cell">
-                      {venda.numero_venda ?? '—'}
-                    </td>
-
-                    {/* Veículo */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        {venda.veiculo?.fotos?.[0] ? (
-                          <ImagemMiniatura
-                            src={venda.veiculo.fotos[0]}
-                            alt=""
-                            width={48}
-                            height={36}
-                            className="w-12 h-9 object-cover rounded-lg shrink-0 bg-[#F3F4F6]"
-                          />
-                        ) : (
-                          <div className="w-12 h-9 rounded-lg bg-[#F3F4F6] shrink-0 flex items-center justify-center">
-                            <svg className="w-5 h-5 text-[#D1D5DB]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 17H3v-4l2.5-5h11L19 13v4h-2m-10 0a2 2 0 104 0 2 2 0 00-4 0zm8 0a2 2 0 104 0 2 2 0 00-4 0z" />
-                            </svg>
+                {filtradas.map(venda => {
+                  const rascunho = venda.status === 'rascunho'
+                  return (
+                    <tr key={venda.id} className="hover:bg-[#FAFAFA] transition-colors">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-12 h-9 rounded-md overflow-hidden bg-[#F3F4F6] shrink-0">
+                            {venda.veiculo?.fotos?.[0] && (
+                              <ImagemMiniatura src={venda.veiculo.fotos[0]} alt="" width={48} height={36} className="w-12 h-9 object-cover" />
+                            )}
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-[#111] font-semibold text-sm truncate max-w-[140px]">
-                            {venda.veiculo ? `${venda.veiculo.marca} ${venda.veiculo.modelo}` : '—'}
-                          </p>
-                          <p className="text-[#9CA3AF] text-xs">{venda.veiculo?.ano ?? ''}</p>
+                          <div className="min-w-0">
+                            <p className="text-[#111] font-semibold text-[13px] whitespace-nowrap">
+                              {venda.veiculo ? `${venda.veiculo.marca} ${venda.veiculo.modelo}` : '—'}{' '}
+                              <span className="text-[#9CA3AF] font-normal">{venda.veiculo?.ano ?? ''}</span>
+                            </p>
+                            {venda.numero_venda && <p className="text-[#9CA3AF] text-[11px]">{venda.numero_venda}</p>}
+                          </div>
                         </div>
-                      </div>
-                    </td>
-
-                    {/* Comprador */}
-                    <td className="px-4 py-3 hidden sm:table-cell">
-                      <p className="text-[#111] font-medium text-sm whitespace-nowrap">{venda.comprador_nome}</p>
-                      {venda.comprador_cpf && (
-                        <p className="text-[#9CA3AF] text-xs">{venda.comprador_cpf}</p>
-                      )}
-                    </td>
-
-                    {/* Valor */}
-                    <td className="px-4 py-3 text-[#111] font-semibold whitespace-nowrap">
-                      {formatarPreco(venda.valor_venda)}
-                    </td>
-
-                    {/* Vendedor */}
-                    <td className="px-4 py-3 text-[#6B7280] text-sm whitespace-nowrap hidden md:table-cell">
-                      {venda.vendedor?.nome ?? '—'}
-                    </td>
-
-                    {/* Data */}
-                    <td className="px-4 py-3 text-[#6B7280] text-sm whitespace-nowrap">
-                      {formatarData(venda.data_venda)}
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-4 py-3">
-                      {venda.status === 'finalizada' ? (
-                        <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-green-50 text-green-700 border border-green-200">
-                          Finalizada
+                      </td>
+                      <td className="px-3 py-2">
+                        <p className="text-[#111] text-[13px] truncate max-w-[180px]" title={venda.comprador_nome}>{venda.comprador_nome}</p>
+                        {venda.comprador_cpf && <p className="text-[#9CA3AF] text-[11px]">{venda.comprador_cpf}</p>}
+                      </td>
+                      <td className="px-3 py-2 text-[#111] font-semibold text-[13px] whitespace-nowrap">{formatarPreco(venda.valor_venda)}</td>
+                      <td className="px-3 py-2 text-[#6B7280] text-[13px] whitespace-nowrap">{venda.vendedor?.nome ?? '—'}</td>
+                      <td className="px-3 py-2 text-[#6B7280] text-[13px] whitespace-nowrap">{formatarData(venda.data_venda)}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-2.5 py-1 rounded-full font-semibold border whitespace-nowrap ${
+                          rascunho ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-green-50 text-green-700 border-green-200'
+                        }`}>
+                          {rascunho ? 'Rascunho' : 'Finalizada'}
                         </span>
-                      ) : (
-                        <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          Rascunho
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Ações */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link
-                          href={
-                            venda.status === 'rascunho'
-                              ? `/admin/vendas/nova?venda_id=${venda.id}`
-                              : `/admin/vendas/${venda.id}`
-                          }
-                          className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-[#111] rounded-lg border border-[#E5E7EB] hover:border-[#D1D5DB] transition-colors bg-white whitespace-nowrap"
-                        >
-                          {venda.status === 'rascunho' ? 'Continuar' : 'Ver'}
-                        </Link>
-                        <a
-                          href={`/api/pdf/venda/${venda.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-[#111] rounded-lg border border-[#E5E7EB] hover:border-[#D1D5DB] transition-colors bg-white whitespace-nowrap"
-                        >
-                          Imprimir
-                        </a>
-                        {(venda.status === 'rascunho' || ehAdmin) && <button
-                          onClick={() => handleDeletar(venda)}
-                          disabled={deletandoId === venda.id}
-                          className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-red-600 rounded-lg border border-[#E5E7EB] hover:border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50 whitespace-nowrap"
-                        >
-                          {deletandoId === venda.id ? '...' : 'Deletar'}
-                        </button>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={rascunho ? `/admin/vendas/nova?venda_id=${venda.id}` : `/admin/vendas/${venda.id}`}
+                            className={`inline-flex items-center justify-center h-9 px-3.5 rounded-lg text-xs whitespace-nowrap transition-colors ${
+                              rascunho
+                                ? 'bg-[#F5C842] text-[#111] font-bold hover:bg-[#F59E0B]'
+                                : 'border border-[#E5E7EB] bg-white text-[#374151] hover:border-[#D1D5DB]'
+                            }`}
+                          >
+                            {rascunho ? 'Continuar' : 'Ver'}
+                          </Link>
+                          <a
+                            href={`/api/pdf/venda/${venda.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Imprimir"
+                            aria-label={`Imprimir venda de ${venda.comprador_nome}`}
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5E7EB] bg-white text-[#6B7280] hover:text-[#111] hover:border-[#D1D5DB]"
+                          >
+                            <Printer className="w-4 h-4" aria-hidden="true" />
+                          </a>
+                          {(rascunho || ehAdmin) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeletar(venda)}
+                              disabled={deletandoId === venda.id}
+                              title="Apagar"
+                              aria-label={`Apagar venda de ${venda.comprador_nome}`}
+                              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              {deletandoId === venda.id ? '…' : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
