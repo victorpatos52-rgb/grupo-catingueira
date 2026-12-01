@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { setLojaAtiva } from '@/app/actions'
+import { siteUrl } from '@/lib/seo'
 import type { Loja, UsuarioPerfil } from '@/types'
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
@@ -228,7 +229,7 @@ export default function AdminBottomBar({
 
           <div className="flex gap-2">
             <a
-              href="/"
+              href={loja?.dominio ? siteUrl(loja) : '/'}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl border border-[#E5E7EB] text-sm font-medium text-[#374151]"

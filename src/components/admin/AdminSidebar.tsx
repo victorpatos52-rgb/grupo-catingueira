@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { setLojaAtiva } from '@/app/actions'
+import { siteUrl } from '@/lib/seo'
 import type { UsuarioPerfil, Loja } from '@/types'
 
 interface AdminSidebarProps {
@@ -349,7 +350,7 @@ export default function AdminSidebar({ perfil, loja, lojas }: AdminSidebarProps)
 
         <div className="flex gap-1.5">
           <a
-            href="/"
+            href={loja?.dominio ? siteUrl(loja) : '/'}
             target="_blank"
             rel="noopener noreferrer"
             className="flex-1 py-1.5 rounded-lg text-xs text-[#6B7280] hover:text-[#111] text-center font-medium transition-colors border border-[#E5E7EB] hover:border-[#D1D5DB] bg-white"

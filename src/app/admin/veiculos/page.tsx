@@ -7,7 +7,7 @@ import { obterLojaAtivaId } from '@/lib/loja-ativa'
 import { formatarPreco, formatarKm } from '@/lib/utils'
 import { NOME_CANAL, pendenciasLojaOlx, pendenciasPublicacao } from '@/lib/publicacao'
 import { filtroOrIlike } from '@/lib/filtro-busca'
-import { caminhoVeiculo } from '@/lib/seo'
+import { caminhoVeiculo, siteUrl } from '@/lib/seo'
 import { ArrowLeftRight, Printer } from 'lucide-react'
 import type { Veiculo, UsuarioPerfil } from '@/types'
 import MarcaVendidoButton from '@/components/admin/MarcaVendidoButton'
@@ -62,7 +62,7 @@ export default async function VeiculosAdminPage({
 
   const [{ data: leves }, { data: lojaData }] = await Promise.all([
     qLeve,
-    admin.from('lojas').select('cep, whatsapp').eq('id', lojaId).maybeSingle(),
+    admin.from('lojas').select('cep, whatsapp, dominio').eq('id', lojaId).maybeSingle(),
   ])
   type Leve = Pick<Veiculo, 'id' | 'status' | 'rascunho' | 'publicar_olx' | 'publicar_marketplace' | 'fotos' | 'preco' | 'cor' | 'placa' | 'chassi' | 'condicao'> & { olx_versao_id?: string | null }
   const todosLeves = (leves ?? []) as unknown as Leve[]
@@ -105,6 +105,10 @@ export default async function VeiculosAdminPage({
       .in('veiculo_id', idsPagina)
     for (const t of (transf ?? []) as { veiculo_id: string }[]) transferidos.add(t.veiculo_id)
   }
+
+  // "Ver site" abre no domínio da loja do veículo (antes usava o domínio em
+  // que o painel estava aberto e dava "Veículo não encontrado" na outra loja).
+  const siteDaLoja = siteUrl(lojaData as { dominio: string } | null)
 
   const pendenciasLoja =
     lojaData && todosLeves.some(v => v.publicar_olx && v.status !== 'vendido')
@@ -296,7 +300,7 @@ export default async function VeiculosAdminPage({
                     </a>
                     {!v.rascunho && (
                       <a
-                        href={caminhoVeiculo(v)}
+                        href={`${siteDaLoja}${caminhoVeiculo(v)}`}
                         target="_blank"
                         className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#E5E5E5] bg-white text-xs font-medium text-[#374151]"
                       >
@@ -402,7 +406,7 @@ export default async function VeiculosAdminPage({
                         {/* Rascunho nunca aparece no site público — link "Ver" seria um 404 */}
                         {!v.rascunho && (
                           <a
-                            href={caminhoVeiculo(v)}
+                            href={`${siteDaLoja}${caminhoVeiculo(v)}`}
                             target="_blank"
                             className="inline-flex items-center justify-center min-h-[44px] px-3 text-xs text-[#6B7280] hover:text-[#111] rounded-md border border-[#E5E5E5] hover:border-[#D0D0D0] transition-colors bg-white"
                           >
