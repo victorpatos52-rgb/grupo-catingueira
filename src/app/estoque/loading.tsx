@@ -15,7 +15,7 @@ export default function EstoqueLoading() {
 
       {/* Sidebar + grid */}
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row gap-6 items-start">
+        <div className="flex flex-col md:flex-row gap-6 md:items-start">
           {/* Sidebar de filtros */}
           <aside className="w-full md:w-[240px] shrink-0 space-y-4">
             <Skeleton className="h-9 w-full" />
