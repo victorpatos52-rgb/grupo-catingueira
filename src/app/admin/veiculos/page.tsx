@@ -13,6 +13,7 @@ import MarcaVendidoButton from '@/components/admin/MarcaVendidoButton'
 import VeiculosBuscaClient from './VeiculosBuscaClient'
 
 interface SearchParams {
+  pagina?: string
   status?: string
   q?: string
   rascunho?: string
@@ -33,49 +34,92 @@ export default async function VeiculosAdminPage({
   const ehSocio = perfil.perfil === 'socio'
 
   const admin = adminSupabase()
-  let query = admin.from('veiculos').select('*').eq('loja_id', lojaId).eq('excluido', false).order('created_at', { ascending: false })
+
+  // Paginação no servidor (Fase 2 parte B).
+  //   1. Consulta LEVE de todos os veículos da loja (só as colunas usadas nas
+  //      contagens e nas pendências de publicação) — sem a foto em tamanho
+  //      cheio na tela e sem descrição/opcionais.
+  //   2. Filtra status/pendências e pega só os 25 da página.
+  //   3. Busca completa só desses 25.
+  // Sem filtro de status, os VENDIDOS ficam ocultos (aparecem em "Vendido" ou
+  // em "Todos").
+  const COLUNAS_LEVES =
+    'id, status, rascunho, publicar_olx, publicar_marketplace, fotos, preco, cor, placa, chassi, condicao, olx_versao_id'
+
+  let qLeve = admin
+    .from('veiculos')
+    .select(COLUNAS_LEVES)
+    .eq('loja_id', lojaId)
+    .eq('excluido', false)
+    .order('created_at', { ascending: false })
   // Sócio só vê veículos de propriedade dividida (Felizardo) — filtro na query, não só na UI.
-  if (ehSocio) {
-    query = query.eq('proprietario_tipo', 'dividido')
-  }
-  if (params.status) {
-    query = query.eq('status', params.status as 'disponivel' | 'reservado' | 'vendido' | 'manutencao')
-  }
-  if (params.rascunho) {
-    query = query.eq('rascunho', true)
-  }
+  if (ehSocio) qLeve = qLeve.eq('proprietario_tipo', 'dividido')
+  if (params.rascunho) qLeve = qLeve.eq('rascunho', true)
   // Texto livre dentro de .or(): vírgula/parênteses/% escapados (lib/filtro-busca).
   const filtroBusca = filtroOrIlike(['marca', 'modelo', 'placa'], params.q)
-  if (filtroBusca) {
-    query = query.or(filtroBusca)
-  }
+  if (filtroBusca) qLeve = qLeve.or(filtroBusca)
 
-  const [{ data }, { data: lojaData }] = await Promise.all([
-    query,
+  const [{ data: leves }, { data: lojaData }] = await Promise.all([
+    qLeve,
     admin.from('lojas').select('cep, whatsapp').eq('id', lojaId).maybeSingle(),
   ])
-  const todos = (data ?? []) as Veiculo[]
+  type Leve = Pick<Veiculo, 'id' | 'status' | 'rascunho' | 'publicar_olx' | 'publicar_marketplace' | 'fotos' | 'preco' | 'cor' | 'placa' | 'chassi' | 'condicao'> & { olx_versao_id?: string | null }
+  const todosLeves = (leves ?? []) as unknown as Leve[]
+
+  const contagem: Record<string, number> = { disponivel: 0, reservado: 0, vendido: 0, manutencao: 0 }
+  for (const v of todosLeves) contagem[v.status] = (contagem[v.status] ?? 0) + 1
+  const contagemEmEstoque = todosLeves.length - (contagem.vendido ?? 0)
+
+  // Pendências de publicação (OLX/Marketplace), calculadas sem query extra.
+  const pendenciasPorVeiculo = new Map(todosLeves.map(v => [v.id, pendenciasPublicacao(v)]))
+  const comPendencia = todosLeves.filter(v => (pendenciasPorVeiculo.get(v.id) ?? []).length > 0)
+
+  const statusFiltro = params.status ?? ''
+  const filtrados = (params.pendencias ? comPendencia : todosLeves).filter(v =>
+    statusFiltro === 'todos' ? true : statusFiltro ? v.status === statusFiltro : v.status !== 'vendido'
+  )
+
+  const POR_PAGINA = 25
+  const total = filtrados.length
+  const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA))
+  const pagina = Math.min(Math.max(1, parseInt(params.pagina ?? '1', 10) || 1), totalPaginas)
+  const idsPagina = filtrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map(v => v.id)
+
+  let veiculos: Veiculo[] = []
+  if (idsPagina.length > 0) {
+    const { data } = await admin
+      .from('veiculos')
+      .select('*')
+      .in('id', idsPagina)
+      .order('created_at', { ascending: false })
+    veiculos = (data ?? []) as Veiculo[]
+  }
 
   // Veículos que já passaram por transferência entre lojas (ícone na lista).
-  // Uma consulta só, pelos ids da página; tabela ausente/erro → sem ícone.
   const transferidos = new Set<string>()
-  if (todos.length > 0) {
+  if (idsPagina.length > 0) {
     const { data: transf } = await admin
       .from('veiculo_transferencias')
       .select('veiculo_id')
-      .in('veiculo_id', todos.map(v => v.id))
+      .in('veiculo_id', idsPagina)
     for (const t of (transf ?? []) as { veiculo_id: string }[]) transferidos.add(t.veiculo_id)
   }
 
-  // Pendências de publicação (OLX/Marketplace) calculadas aqui, sem query
-  // extra — só para veículos com publicar_olx/publicar_marketplace marcados.
-  const pendenciasPorVeiculo = new Map(todos.map(v => [v.id, pendenciasPublicacao(v)]))
-  const comPendencia = todos.filter(v => (pendenciasPorVeiculo.get(v.id) ?? []).length > 0)
-  const veiculos = params.pendencias ? comPendencia : todos
   const pendenciasLoja =
-    lojaData && todos.some(v => v.publicar_olx && v.status !== 'vendido')
+    lojaData && todosLeves.some(v => v.publicar_olx && v.status !== 'vendido')
       ? pendenciasLojaOlx(lojaData)
       : []
+
+  // Link mantendo filtros (busca, status, rascunho, pendências).
+  const hrefCom = (mudar: Partial<Record<'status' | 'rascunho' | 'pendencias' | 'pagina', string | null>>) => {
+    const atual: Record<string, string | undefined> = {
+      status: params.status, q: params.q, rascunho: params.rascunho, pendencias: params.pendencias,
+    }
+    const p = new URLSearchParams()
+    for (const [k, v] of Object.entries({ ...atual, ...mudar })) if (v) p.set(k, v)
+    const qs = p.toString()
+    return `/admin/veiculos${qs ? `?${qs}` : ''}`
+  }
 
   const statusBadge: Record<string, string> = {
     disponivel: 'bg-green-50 text-green-700 border-green-200',
@@ -85,12 +129,16 @@ export default async function VeiculosAdminPage({
   }
 
   const statusOptions = [
-    { value: '', label: 'Todos' },
-    { value: 'disponivel', label: 'Disponível' },
-    { value: 'reservado', label: 'Reservado' },
-    { value: 'vendido', label: 'Vendido' },
-    { value: 'manutencao', label: 'Manutenção' },
+    { value: '', label: 'Em estoque', qtd: contagemEmEstoque },
+    { value: 'disponivel', label: 'Disponível', qtd: contagem.disponivel ?? 0 },
+    { value: 'reservado', label: 'Reservado', qtd: contagem.reservado ?? 0 },
+    { value: 'manutencao', label: 'Manutenção', qtd: contagem.manutencao ?? 0 },
+    { value: 'vendido', label: 'Vendido', qtd: contagem.vendido ?? 0 },
+    { value: 'todos', label: 'Todos', qtd: todosLeves.length },
   ]
+  const statusLabel: Record<string, string> = {
+    disponivel: 'Disponível', reservado: 'Reservado', vendido: 'Vendido', manutencao: 'Manutenção',
+  }
 
   return (
     <div className="p-6 md:p-8 pb-24 md:pb-8">
@@ -99,7 +147,9 @@ export default async function VeiculosAdminPage({
           <h1 className="font-[family-name:var(--font-barlow-condensed)] text-3xl font-black uppercase text-[#111]">
             Veículos
           </h1>
-          <p className="text-[#6B7280] text-sm mt-1">{veiculos.length} veículo(s)</p>
+          <p className="text-[#6B7280] text-sm mt-1">
+            {total} veículo(s){totalPaginas > 1 && ` · página ${pagina} de ${totalPaginas}`}
+          </p>
         </div>
         <Link
           href="/admin/veiculos/novo"
@@ -118,38 +168,22 @@ export default async function VeiculosAdminPage({
       <div className="flex gap-2 mb-3 flex-wrap">
         {statusOptions.map(opt => (
           <a
-            key={opt.value}
-            href={(() => {
-              const p = new URLSearchParams()
-              if (opt.value) p.set('status', opt.value)
-              if (params.q) p.set('q', params.q)
-              if (params.rascunho) p.set('rascunho', '1')
-              if (params.pendencias) p.set('pendencias', '1')
-              const qs = p.toString()
-              return `/admin/veiculos${qs ? `?${qs}` : ''}`
-            })()}
+            key={opt.value || 'estoque'}
+            href={hrefCom({ status: opt.value || null, pagina: null })}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-              params.status === opt.value || (!params.status && opt.value === '')
+              statusFiltro === opt.value
                 ? 'border-[var(--cor-primaria)] text-[var(--cor-primaria)] bg-white'
                 : 'border-[#E5E5E5] text-[#6B7280] hover:border-[#D0D0D0] hover:text-[#374151] bg-white'
             }`}
           >
-            {opt.label}
+            {opt.label} <span className="opacity-70">({opt.qtd})</span>
           </a>
         ))}
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">
         <a
-          href={(() => {
-            const p = new URLSearchParams()
-            if (params.status) p.set('status', params.status)
-            if (params.q) p.set('q', params.q)
-            if (!params.rascunho) p.set('rascunho', '1')
-            if (params.pendencias) p.set('pendencias', '1')
-            const qs = p.toString()
-            return `/admin/veiculos${qs ? `?${qs}` : ''}`
-          })()}
+          href={hrefCom({ rascunho: params.rascunho ? null : '1', pagina: null })}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
             params.rascunho
               ? 'border-amber-400 text-amber-700 bg-amber-50'
@@ -160,15 +194,7 @@ export default async function VeiculosAdminPage({
         </a>
         {(comPendencia.length > 0 || params.pendencias) && (
           <a
-            href={(() => {
-              const p = new URLSearchParams()
-              if (params.status) p.set('status', params.status)
-              if (params.q) p.set('q', params.q)
-              if (params.rascunho) p.set('rascunho', '1')
-              if (!params.pendencias) p.set('pendencias', '1')
-              const qs = p.toString()
-              return `/admin/veiculos${qs ? `?${qs}` : ''}`
-            })()}
+            href={hrefCom({ pendencias: params.pendencias ? null : '1', pagina: null })}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
               params.pendencias
                 ? 'border-red-300 text-red-700 bg-red-50'
@@ -262,7 +288,7 @@ export default async function VeiculosAdminPage({
                     <td className="px-4 py-3 text-[#111] font-medium">{formatarPreco(v.preco)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`text-xs px-2.5 py-1 rounded-full border font-medium ${statusBadge[v.status]}`}>
-                        {v.status}
+                        {statusLabel[v.status] ?? v.status}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -296,6 +322,21 @@ export default async function VeiculosAdminPage({
           </div>
         )}
       </div>
+      {totalPaginas > 1 && (
+        <nav aria-label="Páginas" className="flex items-center justify-center gap-2 mt-6 flex-wrap">
+          {pagina > 1 && (
+            <Link href={hrefCom({ pagina: String(pagina - 1) })} className="min-h-[44px] px-4 inline-flex items-center rounded-lg border border-[#E5E5E5] bg-white text-sm text-[#374151]">
+              ← Anterior
+            </Link>
+          )}
+          <span className="text-sm text-[#6B7280] px-2">Página {pagina} de {totalPaginas}</span>
+          {pagina < totalPaginas && (
+            <Link href={hrefCom({ pagina: String(pagina + 1) })} className="min-h-[44px] px-4 inline-flex items-center rounded-lg border border-[#E5E5E5] bg-white text-sm text-[#374151]">
+              Próxima →
+            </Link>
+          )}
+        </nav>
+      )}
     </div>
   )
 }

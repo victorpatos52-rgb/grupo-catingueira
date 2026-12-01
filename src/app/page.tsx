@@ -1,9 +1,8 @@
-import { publicSupabase } from '@/lib/supabase-server'
 import { getLoja } from '@/lib/getLoja'
 import HomeCatingueira from '@/components/home/HomeCatingueira'
 import HomeFelizardo from '@/components/home/HomeFelizardo'
 import { buildWaHref, formatWA } from '@/lib/whatsapp'
-import { SELECT_VEICULO_PUBLICO, VIEW_VEICULOS_PUBLICOS, type VeiculoPublico } from '@/lib/veiculos-publicos'
+import { buscarDestaquesHome, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 export async function generateMetadata() {
   const loja = await getLoja()
@@ -15,41 +14,19 @@ export async function generateMetadata() {
 
 export default async function HomePage() {
   const loja = await getLoja()
-  const supabase = publicSupabase()
 
   const waNum = loja?.whatsapp ?? '83999671729'
   const waHref = buildWaHref(waNum, 'Olá! Vim pelo site e quero conhecer o estoque.')
   const waDisplay = formatWA(waNum)
 
-  // View pública: já filtra disponível / não-rascunho / não-excluído e só
-  // expõe colunas seguras (ver src/lib/veiculos-publicos.ts).
-  let destaques: VeiculoPublico[] = []
+  // Destaques com cache por loja (src/lib/dados-publicos.ts): view pública,
+  // colunas do card, invalidado quando o admin muda um veículo.
+  let destaques: VeiculoCardDados[] = []
   if (loja) {
-    const { data, error } = await supabase
-      .from(VIEW_VEICULOS_PUBLICOS)
-      .select(SELECT_VEICULO_PUBLICO)
-      .eq('loja_id', loja.id)
-      .eq('destaque', true)
-      .order('created_at', { ascending: false })
-      .limit(9)
-
-    if (error) {
-      console.error('[HomePage] erro ao buscar veículos em destaque:', error)
-    }
-    destaques = (data ?? []) as unknown as VeiculoPublico[]
-
-    if (destaques.length === 0) {
-      const { data: recentes, error: erroRecentes } = await supabase
-        .from(VIEW_VEICULOS_PUBLICOS)
-        .select(SELECT_VEICULO_PUBLICO)
-        .eq('loja_id', loja.id)
-        .order('created_at', { ascending: false })
-        .limit(9)
-
-      if (erroRecentes) {
-        console.error('[HomePage] erro ao buscar veículos recentes (fallback de destaques):', erroRecentes)
-      }
-      destaques = (recentes ?? []) as unknown as VeiculoPublico[]
+    try {
+      destaques = await buscarDestaquesHome(loja.id)
+    } catch (err) {
+      console.error('[HomePage] erro ao buscar destaques:', err)
     }
   }
 

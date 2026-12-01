@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
 import { useRouter } from 'next/navigation'
 import { deletarVenda } from '@/app/actions'
 import type { UsuarioPerfil, Venda } from '@/types'
@@ -118,7 +118,7 @@ export default function VendasClient({ vendas }: Props) {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {venda.veiculo?.fotos?.[0] ? (
-                          <Image
+                          <ImagemMiniatura
                             src={venda.veiculo.fotos[0]}
                             alt=""
                             width={48}

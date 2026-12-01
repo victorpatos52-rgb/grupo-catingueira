@@ -1,75 +1,87 @@
+import { cache } from 'react'
 import { headers } from 'next/headers'
+import { unstable_cache } from 'next/cache'
 import { createClient } from '@supabase/supabase-js'
 import type { Loja } from '@/types'
+import { TAG_LOJAS, tagLoja } from '@/lib/cache-tags'
 
 /**
  * Resolve a loja (tenant). Se a env var LOJA_SLUG estiver definida, resolve
- * por `lojas.slug` e ignora o Host — útil em dev local (ou qualquer
- * ambiente onde o domínio não é confiável/configurado). Sem LOJA_SLUG, cai
- * na resolução por Host (`lojas.dominio`), como sempre foi.
+ * por `lojas.slug` e ignora o Host — útil em dev local. Sem LOJA_SLUG, resolve
+ * pelo Host (`lojas.dominio`).
  *
- * Não existe fallback para "qualquer loja" — se nada bater, é um estado de
- * erro real (slug/domínio mal configurado na Vercel ou no banco) e deve ser
- * tratado como tal por quem chama, nunca mascarado servindo outra loja.
+ * Não existe fallback para "qualquer loja" — se nada bater, é erro real de
+ * configuração e quem chama trata.
+ *
+ * Desempenho (Fase 2 parte B):
+ *   - `React.cache`: várias chamadas na mesma requisição (layout, metadata,
+ *     viewport, página) viram UMA só.
+ *   - `unstable_cache`: o registro da loja fica em cache entre requisições,
+ *     com tag `lojas` + `loja:<id>`. Salvar Configurações chama
+ *     revalidateTag e o site atualiza na hora.
  */
-export async function getLoja(): Promise<Loja | null> {
-  const supabase = createClient(
+
+type Campo = 'slug' | 'dominio'
+
+function clienteServico() {
+  return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } }
   )
+}
 
-  const lojaSlug = process.env.LOJA_SLUG?.trim()
-
-  if (lojaSlug) {
-    try {
-      const { data: loja, error } = await supabase
-        .from('lojas')
-        .select('*')
-        .eq('slug', lojaSlug)
-        .single()
-
-      if (error || !loja) {
-        console.error(
-          `[getLoja] LOJA_SLUG="${lojaSlug}" definida mas nenhuma loja encontrada`,
-          error ? `erro supabase: ${error.message} (code=${error.code})` : 'nenhuma linha correspondente em lojas.slug'
-        )
-        return null
-      }
-
-      return loja
-    } catch (err) {
-      console.error(`[getLoja] falha inesperada resolvendo tenant por LOJA_SLUG="${lojaSlug}":`, err)
-      return null
-    }
+async function buscarLojaNoBanco(campo: Campo, valor: string): Promise<Loja | null> {
+  const { data, error } = await clienteServico()
+    .from('lojas')
+    .select('*')
+    .eq(campo, valor)
+    .maybeSingle()
+  if (error) {
+    // Erro do banco não pode ficar em cache como "loja inexistente".
+    throw new Error(`[getLoja] erro supabase (${campo}=${valor}): ${error.message}`)
   }
+  return (data as Loja | null) ?? null
+}
 
+const buscarLojaCacheada = (campo: Campo, valor: string) =>
+  unstable_cache(
+    () => buscarLojaNoBanco(campo, valor),
+    ['loja', campo, valor],
+    { tags: [TAG_LOJAS], revalidate: 3600 }
+  )()
+
+export const getLoja = cache(async (): Promise<Loja | null> => {
+  const lojaSlug = process.env.LOJA_SLUG?.trim()
+  let campo: Campo
+  let valor: string
   let host = 'localhost'
 
-  try {
-    const headersList = await headers()
-    host =
-      headersList.get('x-forwarded-host') ||
-      headersList.get('host') ||
-      'localhost'
-    const dominio = host.replace('www.', '').split(':')[0].trim()
-
-    const { data: loja, error } = await supabase
-      .from('lojas')
-      .select('*')
-      .eq('dominio', dominio)
-      .single()
-
-    if (error || !loja) {
-      console.error(
-        `[getLoja] nenhuma loja encontrada para host="${host}" dominio="${dominio}"`,
-        error ? `erro supabase: ${error.message} (code=${error.code})` : 'nenhuma linha correspondente em lojas.dominio'
-      )
-      return null
+  if (lojaSlug) {
+    campo = 'slug'
+    valor = lojaSlug
+  } else {
+    try {
+      const h = await headers()
+      host = h.get('x-forwarded-host') || h.get('host') || 'localhost'
+    } catch {
+      host = 'localhost'
     }
+    campo = 'dominio'
+    valor = host.replace(/^www\./, '').split(':')[0].trim().toLowerCase()
+  }
 
+  try {
+    const loja = await buscarLojaCacheada(campo, valor)
+    if (!loja) {
+      console.error(`[getLoja] nenhuma loja para ${campo}="${valor}" (host="${host}")`)
+    }
     return loja
   } catch (err) {
-    console.error(`[getLoja] falha inesperada resolvendo tenant para host="${host}":`, err)
+    console.error(`[getLoja] falha ao resolver loja ${campo}="${valor}":`, err)
     return null
   }
-}
+})
+
+/** Tag de cache da loja (para quem quiser revalidar uma loja específica). */
+export { tagLoja }

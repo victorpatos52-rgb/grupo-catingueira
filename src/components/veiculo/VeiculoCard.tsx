@@ -1,41 +1,34 @@
-'use client'
-
 import Link from 'next/link'
+import { Eye } from 'lucide-react'
 import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
-import { motion } from 'framer-motion'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
 import { formatarPreco } from '@/lib/utils'
 import type { Loja } from '@/types'
-import type { VeiculoPublico } from '@/lib/veiculos-publicos'
-import { Eye } from 'lucide-react'
+import type { VeiculoCardDados } from '@/lib/dados-publicos'
+
+// Server Component (Fase 2 parte B): o card já vem pronto no HTML, sem
+// framer-motion e sem serializar o veículo inteiro. Só a miniatura e o botão
+// de WhatsApp são client, e cada um recebe apenas o que precisa.
 
 interface VeiculoCardProps {
-  // Componente client: as props vão serializadas no HTML. Só aceita o tipo
-  // público (sem placa/chassi/renavam/dados de sócio).
-  veiculo: VeiculoPublico
-  loja: Loja
+  veiculo: VeiculoCardDados
+  loja: Pick<Loja, 'whatsapp'>
+  /** Atraso da animação de entrada, em segundos. */
   delay?: number
 }
 
 export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardProps) {
   const capa = veiculo.fotos?.[0] ?? null
   const temOferta = !!veiculo.valor_oferta && veiculo.valor_oferta < veiculo.preco
+  const href = `/veiculo/${veiculo.id}`
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.5, delay, ease: 'easeOut' }}
-      className="group flex flex-col overflow-hidden rounded-xl bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-      style={{ borderTop: '3px solid var(--cor-primaria)' }}
+    <div
+      className="card-entrada group flex flex-col overflow-hidden rounded-xl bg-white shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      style={{ borderTop: '3px solid var(--cor-primaria)', animationDelay: `${Math.min(delay, 0.6)}s` }}
     >
-      <Link
-        href={`/veiculo/${veiculo.id}`}
-        className="relative aspect-[4/3] block overflow-hidden bg-[#F0F0F0]"
-      >
+      <Link href={href} className="relative aspect-[4/3] block overflow-hidden bg-[#F0F0F0]">
         {capa ? (
-          // Miniatura (640px, ~40 KB) em vez da foto cheia; cai para a original se faltar.
           <ImagemMiniatura
             src={capa}
             alt={`${veiculo.marca} ${veiculo.modelo}`}
@@ -45,12 +38,7 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <svg
-              className="w-14 h-14 text-[#D0D0D0]"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
+            <svg className="w-14 h-14 text-[#D0D0D0]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -92,7 +80,7 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
           <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--cor-primaria)' }}>
             {veiculo.marca}
           </p>
-          <Link href={`/veiculo/${veiculo.id}`}>
+          <Link href={href}>
             <h3 className="font-[family-name:var(--font-barlow-condensed)] text-lg font-bold uppercase text-[#1A1A1A] leading-tight hover:text-[#3D3D3D] transition-colors">
               {veiculo.modelo}
             </h3>
@@ -125,7 +113,7 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
 
         <div className="flex gap-2 mt-1">
           <Link
-            href={`/veiculo/${veiculo.id}`}
+            href={href}
             className="flex-1 text-center py-2 rounded-md text-xs font-bold uppercase tracking-wider hover:brightness-90 transition-all"
             style={{ backgroundColor: 'var(--cor-primaria)', color: 'white' }}
           >
@@ -139,6 +127,6 @@ export default function VeiculoCard({ veiculo, loja, delay = 0 }: VeiculoCardPro
           />
         </div>
       </div>
-    </motion.div>
+    </div>
   )
 }

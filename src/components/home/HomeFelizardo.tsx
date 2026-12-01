@@ -7,11 +7,11 @@ import LandingImage from '@/components/ui/LandingImage'
 import ImagemMiniatura from '@/components/ui/ImagemMiniatura'
 import { getHeroImage, getSecaoImage, getGaleriaImages } from '@/lib/landing-images'
 import type { Loja } from '@/types'
-import type { VeiculoPublico } from '@/lib/veiculos-publicos'
+import type { VeiculoCardDados } from '@/lib/dados-publicos'
 
 interface Props {
   loja: Loja
-  destaques: VeiculoPublico[]
+  destaques: VeiculoCardDados[]
   waHref: string
   waDisplay: string
   sobreTexto: string

@@ -1,7 +1,6 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['@react-pdf/renderer', 'canvas'],
   images: {
     // Hotfix: cota de Image Optimization da Vercel esgotada (/_next/image
     // respondia 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED e as fotos

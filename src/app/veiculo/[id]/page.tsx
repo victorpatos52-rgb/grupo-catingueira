@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { publicSupabase } from '@/lib/supabase-server'
 import { getLoja } from '@/lib/getLoja'
 import BotaoWhatsApp from '@/components/ui/BotaoWhatsApp'
 import VeiculoCard from '@/components/veiculo/VeiculoCard'
 import GaleriaClient from './GaleriaClient'
 import { formatarPreco } from '@/lib/utils'
-import { SELECT_VEICULO_PUBLICO, VIEW_VEICULOS_PUBLICOS, type VeiculoPublico } from '@/lib/veiculos-publicos'
+import type { VeiculoPublico } from '@/lib/veiculos-publicos'
+import { buscarSimilares, buscarVeiculoPublico, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 // id inválido iria para o Postgres como uuid e voltaria erro 22P02 — corta antes.
 function ehUuid(id: string): boolean {
@@ -20,11 +20,10 @@ export async function generateMetadata({
 }) {
   const { id } = await params
   const loja = await getLoja()
-  const supabase = publicSupabase()
   if (!ehUuid(id)) return { title: loja?.nome ?? 'Veículo' }
-  const query = supabase.from(VIEW_VEICULOS_PUBLICOS).select('marca, modelo, ano').eq('id', id)
-  const { data } = await (loja ? query.eq('loja_id', loja.id) : query).maybeSingle()
-  if (!data) return { title: loja?.nome ?? 'Veículo' }
+  // Mesma consulta da página (com cache): não busca o veículo duas vezes.
+  const data = await buscarVeiculoPublico(id).catch(() => null)
+  if (!data || (loja && data.loja_id !== loja.id)) return { title: loja?.nome ?? 'Veículo' }
   return {
     title: `${data.marca} ${data.modelo} ${data.ano} | ${loja?.nome ?? ''}`,
     description: `${data.marca} ${data.modelo} ${data.ano} disponível na ${loja?.nome ?? 'nossa loja'}. Confira fotos, especificações e preço.`,
@@ -38,34 +37,28 @@ export default async function VeiculoPage({
 }) {
   const { id } = await params
   const loja = await getLoja()
-  const supabase = publicSupabase()
-
   if (!ehUuid(id)) notFound()
 
-  // View pública: só veículos disponíveis, não-rascunho e não-excluídos, com
-  // colunas seguras (ver src/lib/veiculos-publicos.ts). Reservado/vendido
-  // continuam dando 404, como antes — a tarja "VENDIDO" é a Fase 3.
-  const { data } = await supabase
-    .from(VIEW_VEICULOS_PUBLICOS)
-    .select(SELECT_VEICULO_PUBLICO)
-    .eq('id', id)
-    .maybeSingle()
-  if (!data) notFound()
-
-  const veiculo = data as unknown as VeiculoPublico
+  // View pública com cache (src/lib/dados-publicos.ts): só disponíveis,
+  // colunas seguras. Reservado/vendido ainda dão 404 — a tarja "VENDIDO" é a
+  // próxima fase.
+  let veiculo: VeiculoPublico | null = null
+  try {
+    veiculo = await buscarVeiculoPublico(id)
+  } catch (err) {
+    console.error('[VeiculoPage] erro ao buscar veículo:', err)
+    throw err
+  }
+  if (!veiculo) notFound()
   if (loja && veiculo.loja_id !== loja.id) notFound()
 
-  const { data: similares, error: erroSimilares } = await supabase
-    .from(VIEW_VEICULOS_PUBLICOS)
-    .select(SELECT_VEICULO_PUBLICO)
-    .eq('loja_id', veiculo.loja_id)
-    .neq('id', veiculo.id)
-    .limit(3)
-
-  if (erroSimilares) {
-    console.error('[VeiculoPage] erro ao buscar veículos similares:', erroSimilares)
+  // "Mais {marca} no estoque": agora filtra pela marca de verdade.
+  let veiculosSimilares: VeiculoCardDados[] = []
+  try {
+    veiculosSimilares = await buscarSimilares(veiculo.loja_id, veiculo.id, veiculo.marca)
+  } catch (err) {
+    console.error('[VeiculoPage] erro ao buscar similares:', err)
   }
-  const veiculosSimilares = (similares ?? []) as unknown as VeiculoPublico[]
 
   const statusLabel: Record<string, { label: string; cls: string }> = {
     disponivel: { label: 'Disponível', cls: 'bg-green-100 text-green-700' },
@@ -79,6 +72,9 @@ export default async function VeiculoPage({
   const precoEfetivo = temOferta ? veiculo.valor_oferta! : veiculo.preco
   const specs = [
     { label: 'Ano', value: String(veiculo.ano) },
+    ...(veiculo.km !== null && veiculo.km !== undefined
+      ? [{ label: 'KM', value: `${Number(veiculo.km).toLocaleString('pt-BR')} km` }]
+      : []),
     { label: 'Câmbio', value: veiculo.cambio },
     { label: 'Combustível', value: veiculo.combustivel },
     { label: 'Cor', value: veiculo.cor },

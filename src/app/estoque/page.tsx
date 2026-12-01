@@ -1,11 +1,10 @@
 import { Suspense } from 'react'
-import { publicSupabase } from '@/lib/supabase-server'
 import { getLoja } from '@/lib/getLoja'
 import VeiculoCard from '@/components/veiculo/VeiculoCard'
 import VeiculoFiltros from '@/components/veiculo/VeiculoFiltros'
 import { Car } from 'lucide-react'
-import { SELECT_VEICULO_PUBLICO, VIEW_VEICULOS_PUBLICOS, type VeiculoPublico } from '@/lib/veiculos-publicos'
-import { escaparLike, filtroOrIlike, normalizarTermoBusca } from '@/lib/filtro-busca'
+import Link from 'next/link'
+import { buscarEstoque, POR_PAGINA_ESTOQUE, type FiltrosEstoque, type VeiculoCardDados } from '@/lib/dados-publicos'
 
 export async function generateMetadata() {
   const loja = await getLoja()
@@ -15,16 +14,7 @@ export async function generateMetadata() {
   }
 }
 
-interface SearchParams {
-  busca?: string
-  marca?: string
-  cambio?: string
-  combustivel?: string
-  ano_min?: string
-  ano_max?: string
-  preco_min?: string
-  preco_max?: string
-}
+type SearchParams = FiltrosEstoque & { pagina?: string }
 
 export default async function EstoquePage({
   searchParams,
@@ -33,51 +23,33 @@ export default async function EstoquePage({
 }) {
   const params = await searchParams
   const loja = await getLoja()
-  const supabase = publicSupabase()
+  const paginaPedida = Math.max(1, parseInt(params.pagina ?? '1', 10) || 1)
 
-  // View pública: já filtra disponível / não-rascunho / não-excluído e só
-  // expõe colunas seguras (ver src/lib/veiculos-publicos.ts).
-  let query = supabase
-    .from(VIEW_VEICULOS_PUBLICOS)
-    .select(SELECT_VEICULO_PUBLICO)
-    .order('created_at', { ascending: false })
-
+  // Lista com cache por loja + filtros + página (src/lib/dados-publicos.ts).
+  let veiculos: VeiculoCardDados[] = []
+  let total = 0
   if (loja) {
-    query = query.eq('loja_id', loja.id)
+    try {
+      const r = await buscarEstoque(loja.id, params, paginaPedida)
+      veiculos = r.veiculos
+      total = r.total
+    } catch (err) {
+      console.error('[EstoquePage] erro ao buscar veículos:', err)
+    }
   }
+  const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA_ESTOQUE))
+  const pagina = Math.min(paginaPedida, totalPaginas)
 
-  const marca = normalizarTermoBusca(params.marca)
-  if (marca) {
-    query = query.ilike('marca', `%${escaparLike(marca)}%`)
+  // Link de outra página mantendo os filtros.
+  const hrefPagina = (n: number) => {
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries(params)) {
+      if (k !== 'pagina' && typeof v === 'string' && v) qs.set(k, v)
+    }
+    if (n > 1) qs.set('pagina', String(n))
+    const s = qs.toString()
+    return s ? `/estoque?${s}` : '/estoque'
   }
-  const filtroBusca = filtroOrIlike(['marca', 'modelo', 'versao'], params.busca)
-  if (filtroBusca) {
-    query = query.or(filtroBusca)
-  }
-  if (params.cambio) {
-    query = query.eq('cambio', params.cambio)
-  }
-  if (params.combustivel) {
-    query = query.eq('combustivel', params.combustivel)
-  }
-  if (params.ano_min) {
-    query = query.gte('ano', parseInt(params.ano_min))
-  }
-  if (params.ano_max) {
-    query = query.lte('ano', parseInt(params.ano_max))
-  }
-  if (params.preco_min) {
-    query = query.gte('preco', parseFloat(params.preco_min))
-  }
-  if (params.preco_max) {
-    query = query.lte('preco', parseFloat(params.preco_max))
-  }
-
-  const { data, error } = await query
-  if (error) {
-    console.error('[EstoquePage] erro ao buscar veículos:', error)
-  }
-  const veiculos = (data ?? []) as unknown as VeiculoPublico[]
 
   return (
     <main className="min-h-screen bg-[#F8F8F8]">
@@ -95,7 +67,8 @@ export default async function EstoquePage({
           </h1>
           <div className="w-14 h-[3px] mt-3 mb-3" style={{ backgroundColor: 'var(--cor-primaria)' }} />
           <p className="text-[#888] text-sm">
-            {veiculos.length} {veiculos.length === 1 ? 'veículo disponível' : 'veículos disponíveis'}
+            {total} {total === 1 ? 'veículo disponível' : 'veículos disponíveis'}
+            {totalPaginas > 1 && ` · página ${pagina} de ${totalPaginas}`}
           </p>
         </div>
       </div>
@@ -137,6 +110,42 @@ export default async function EstoquePage({
                   ) : null
                 )}
               </div>
+            )}
+
+            {totalPaginas > 1 && (
+              <nav aria-label="Páginas do estoque" className="flex items-center justify-center gap-2 mt-10 flex-wrap">
+                {pagina > 1 && (
+                  <Link
+                    href={hrefPagina(pagina - 1)}
+                    className="min-h-[44px] px-4 inline-flex items-center rounded-lg border border-[#E0E0E0] bg-white text-xs font-bold uppercase tracking-widest text-[#1A1A1A] hover:border-[#BBB]"
+                  >
+                    ← Anterior
+                  </Link>
+                )}
+                {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((n) => (
+                  <Link
+                    key={n}
+                    href={hrefPagina(n)}
+                    aria-current={n === pagina ? 'page' : undefined}
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-sm font-bold border"
+                    style={
+                      n === pagina
+                        ? { backgroundColor: 'var(--cor-primaria)', borderColor: 'var(--cor-primaria)', color: '#1A1A1A' }
+                        : { backgroundColor: 'white', borderColor: '#E0E0E0', color: '#1A1A1A' }
+                    }
+                  >
+                    {n}
+                  </Link>
+                ))}
+                {pagina < totalPaginas && (
+                  <Link
+                    href={hrefPagina(pagina + 1)}
+                    className="min-h-[44px] px-4 inline-flex items-center rounded-lg border border-[#E0E0E0] bg-white text-xs font-bold uppercase tracking-widest text-[#1A1A1A] hover:border-[#BBB]"
+                  >
+                    Próxima →
+                  </Link>
+                )}
+              </nav>
             )}
           </div>
         </div>

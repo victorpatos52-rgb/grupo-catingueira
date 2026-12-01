@@ -52,8 +52,36 @@ button{margin-top:16px;min-height:44px;padding:0 20px;border:0;border-radius:12p
   })
 }
 
+// Endereços técnicos da Vercel (*.vercel.app) não são domínio de nenhuma loja:
+// antes o layout dava 404 e enchia o log de "[getLoja] nenhuma loja". Agora
+// mostram uma página neutra com links para os dois sites, sem consultar o banco.
+// Com LOJA_SLUG definida (dev/preview configurado) segue normal.
+function ehHostTecnico(request: NextRequest): boolean {
+  if (process.env.LOJA_SLUG?.trim()) return false
+  const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').toLowerCase()
+  return host.split(':')[0].endsWith('.vercel.app')
+}
+
+function paginaNeutra(): NextResponse {
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex, nofollow"/>
+<title>Grupo Catingueira</title>
+<style>body{font-family:Arial,sans-serif;background:#F8F8F8;margin:0;padding:24px;color:#111}
+.box{max-width:480px;margin:60px auto;background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:24px;text-align:center}
+a{display:block;margin-top:12px;min-height:44px;line-height:44px;border-radius:12px;font-weight:700;text-decoration:none;color:#111;border:1px solid #E5E7EB}</style>
+</head><body><div class="box"><p><strong>Grupo Catingueira</strong></p><p>Escolha a loja:</p>
+<a href="https://www.catingueiramultimarcas.com.br">Catingueira Multimarcas</a>
+<a href="https://www.felizardoveiculos.com.br">Felizardo Veículos</a></div></body></html>`
+  return new NextResponse(html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow' },
+  })
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+
+  if (ehHostTecnico(request)) return paginaNeutra()
 
   if (!ehRotaComSessao(pathname)) {
     const requestHeaders = new Headers(request.headers)

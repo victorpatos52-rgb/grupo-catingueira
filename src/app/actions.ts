@@ -3,6 +3,7 @@
 import { randomInt } from 'crypto'
 import { cookies, headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { revalidarLojaSite, revalidarVeiculosSite } from '@/lib/revalidar-site'
 import { createClient } from '@supabase/supabase-js'
 import { ehPerfilTodasLojas, podeAcessarVendas, temAcessoLoja, usuarioTrabalhaNaLoja, type PerfilAcesso } from '@/lib/acesso'
 import { obterSessao } from '@/lib/sessao'
@@ -488,6 +489,7 @@ export async function updateLojaSettings(
   }
   revalidatePath('/admin/configuracoes')
   revalidatePath('/', 'layout')
+  revalidarLojaSite()
 }
 
 // ─── LEADS ────────────────────────────────────────────────────────────────────
@@ -689,6 +691,7 @@ export async function marcarVeiculoVendido(veiculoId: string) {
   ])
 
   revalidatePath('/admin/veiculos')
+  revalidarVeiculosSite(veiculoId)
   revalidatePath('/admin/dashboard')
 }
 
@@ -978,6 +981,7 @@ export async function criarVeiculo(payload: Omit<Veiculo, 'id' | 'created_at'>) 
     .single()
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
+  revalidarVeiculosSite()
   return { id: (data as { id: string }).id }
 }
 
@@ -994,6 +998,7 @@ export async function atualizarVeiculo(
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
   revalidatePath('/admin/veiculos/' + veiculoId)
+  revalidarVeiculosSite(veiculoId)
 }
 
 export async function atualizarDadosVeiculo(
@@ -1009,6 +1014,7 @@ export async function atualizarDadosVeiculo(
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
   revalidatePath('/admin/veiculos/' + veiculoId)
+  revalidarVeiculosSite(veiculoId)
 }
 
 // Edição: acesso ao veículo como ele está no banco + o payload não pode
@@ -1042,6 +1048,7 @@ export async function atualizarFotosVeiculo(veiculoId: string, fotos: string[]) 
     .eq('id', veiculoId)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos/' + veiculoId)
+  revalidarVeiculosSite(veiculoId)
 }
 
 // Apaga do Storage um arquivo de foto de veículo que não é mais usado por
@@ -1086,6 +1093,7 @@ export async function removerFotoVeiculo(veiculoId: string, url: string): Promis
     }
 
     revalidatePath('/admin/veiculos/' + veiculoId)
+    revalidarVeiculosSite(veiculoId)
     return { ok: true }
   } catch (err) {
     return erroDeAcao(err, 'Não foi possível remover a foto.')
@@ -1171,6 +1179,7 @@ export async function transferirVeiculo(
 
   revalidatePath('/admin/veiculos')
   revalidatePath('/admin/veiculos/' + veiculoId)
+  revalidarVeiculosSite(veiculoId)
 }
 
 // ─── DESPESAS ─────────────────────────────────────────────────────────────────
@@ -1456,6 +1465,7 @@ export async function finalizarVenda(vendaId: string): Promise<ResultadoAcao> {
         if (atual?.status === 'finalizada') {
           revalidatePath('/admin/vendas')
           revalidatePath('/admin/veiculos')
+          revalidarVeiculosSite()
           return { ok: true }
         }
       }
@@ -1467,6 +1477,7 @@ export async function finalizarVenda(vendaId: string): Promise<ResultadoAcao> {
     revalidatePath('/admin/vendas')
     revalidatePath('/admin/vendas/' + vendaId)
     revalidatePath('/admin/veiculos')
+    revalidarVeiculosSite()
     return { ok: true }
   } catch (err) {
     return erroDeAcao(err, 'Erro ao finalizar a venda.')
@@ -1502,6 +1513,7 @@ export async function reprocessarVeiculosTroca(vendaId: string): Promise<Resulta
 
     revalidatePath('/admin/vendas/' + vendaId)
     revalidatePath('/admin/veiculos')
+    revalidarVeiculosSite()
     return { ok: true, criados: trocas.criadas.length }
   } catch (err) {
     return erroDeAcao(err, 'Erro ao reprocessar o veículo da troca.')
@@ -1750,6 +1762,7 @@ async function processarItemTroca(
   }
 
   revalidatePath('/admin/veiculos/' + novoVeiculo.id)
+  revalidarVeiculosSite()
   return { ok: true }
 }
 
@@ -1810,6 +1823,7 @@ export async function publicarVeiculo(veiculoId: string): Promise<void> {
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
   revalidatePath('/admin/veiculos/' + veiculoId)
+  revalidarVeiculosSite(veiculoId)
 }
 
 export async function deletarVenda(vendaId: string): Promise<void> {
@@ -2084,6 +2098,7 @@ export async function excluirVeiculo(veiculoId: string): Promise<{ tipo: 'soft' 
     if (error) throw new Error(error.message)
     revalidatePath('/admin/veiculos')
     revalidatePath('/admin/veiculos/' + veiculoId)
+    revalidarVeiculosSite(veiculoId)
     revalidatePath('/admin/dashboard')
     return { tipo: 'soft' }
   }
@@ -2091,6 +2106,7 @@ export async function excluirVeiculo(veiculoId: string): Promise<{ tipo: 'soft' 
   const { error } = await supabase.from('veiculos').delete().eq('id', veiculoId)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/veiculos')
+  revalidarVeiculosSite(veiculoId)
   revalidatePath('/admin/dashboard')
   return { tipo: 'hard' }
 }

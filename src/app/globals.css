@@ -30,3 +30,25 @@ input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
 }
+
+/* Entrada suave dos cards do site (substitui framer-motion: o card já nasce
+   no HTML, sem esperar JavaScript). Respeita "reduzir movimento". */
+@keyframes card-entrada {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.card-entrada {
+  animation: card-entrada 0.45s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-entrada { animation: none; }
+}
+
+/* Modal (substitui framer-motion) */
+@keyframes modal-fundo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-painel { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+.modal-fundo { animation: modal-fundo 0.2s ease-out both; }
+.modal-painel { animation: modal-painel 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-fundo, .modal-painel { animation: none; }
+}
