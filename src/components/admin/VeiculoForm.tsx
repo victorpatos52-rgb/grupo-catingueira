@@ -432,7 +432,7 @@ export default function VeiculoForm({ veiculo, lojaId, hideFotos, fotos: fotosEx
               name="valor_oferta"
               render={({ field }) => (
                 <CampoMoeda
-                  valor={field.value ?? null}
+                  valor={field.value || null}
                   onValor={v => field.onChange(v)}
                   onBlur={field.onBlur}
                   ref={field.ref}
