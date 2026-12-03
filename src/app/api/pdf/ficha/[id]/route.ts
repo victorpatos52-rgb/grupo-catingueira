@@ -20,6 +20,15 @@ import { corCssSegura, html, raw } from '@/lib/escape-html'
 //
 // ?imprimir=1 abre a janela de impressão sozinha (botão da lista de veículos).
 
+/** "SRX 2.8 TURBO DIESEL" → "2.8 Turbo Diesel" · "Like 1.0" → "1.0" · sem cilindrada → null */
+function extrairMotor(texto: string): string | null {
+  const m = texto.match(/(?:^|[^\d.,])(\d[.,]\d)\b((?:\s+(?:turbo|tsi|tb|diesel|flex|t\d{3}))*)/i)
+  if (!m) return null
+  const extras = m[2].trim().split(/\s+/).filter(Boolean)
+    .map(w => (/^t\d{3}$/i.test(w) || /^tsi$/i.test(w) || /^tb$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+  return [m[1].replace(',', '.'), ...extras].join(' ')
+}
+
 function formatarPreco(v: number) {
   return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -129,6 +138,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const chips = [`${anoFab}/${anoMod}`, km, veiculo.combustivel, veiculo.cambio].filter(Boolean)
 
+  // "Modelo / versão" com os dois juntos (ex.: "Renegade 1.8") — quando a
+  // versão era só "1.8" a célula parecia o motor. Motor sai da cilindrada
+  // escrita no modelo ou na versão; sem ela, linha em branco para preencher.
+  const limpar = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim()
+  const modeloVersao = [limpar(veiculo.modelo), limpar(veiculo.versao)].filter(Boolean).join(' ')
+  const motor = extrairMotor(`${limpar(veiculo.modelo)} ${limpar(veiculo.versao)}`)
+
   function celula(rotulo: string, valor: unknown, classe = '') {
     return html`<div class="${classe}"><small>${rotulo}</small><b>${valor ?? '—'}</b></div>`
   }
@@ -207,7 +223,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   <div>
     <p class="secao">Ficha técnica</p>
     <div class="grade">
-      ${celula('Modelo / versão', veiculo.versao)}
+      ${celula('Modelo / versão', modeloVersao)}
       ${celula('Cor', veiculo.cor)}
       ${celula('Ano fab.', anoFab)}
       ${celula('Ano mod.', anoMod)}
@@ -215,7 +231,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       ${celula('KM', km)}
       ${celula('Câmbio', veiculo.cambio)}
       ${celula('Portas', veiculo.portas)}
-      <div class="branco dupla"><small>Motor</small><b></b></div>
+      ${motor ? celula('Motor', motor, 'dupla') : html`<div class="branco dupla"><small>Motor</small><b></b></div>`}
       ${veiculo.placa?.trim()
         ? celula('Placa', veiculo.placa.trim().toUpperCase(), 'dupla')
         : html`<div class="branco dupla"><small>Placa</small><b></b></div>`}
