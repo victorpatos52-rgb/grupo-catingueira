@@ -141,7 +141,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // "Modelo / versão" com os dois juntos (ex.: "Renegade 1.8") — quando a
   // versão era só "1.8" a célula parecia o motor. Motor sai da cilindrada
   // escrita no modelo ou na versão; sem ela, linha em branco para preencher.
-  const limpar = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim()
+  // Palavra toda minúscula ganha inicial maiúscula ("renegade" → "Renegade");
+  // siglas e o que já veio com maiúscula ficam como foram digitados.
+  const limpar = (t: string | null | undefined) =>
+    (t ?? '').replace(/\s+/g, ' ').trim().replace(/\b[a-zà-ú]+\b/g, w => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w))
   const modeloVersao = [limpar(veiculo.modelo), limpar(veiculo.versao)].filter(Boolean).join(' ')
   const motor = extrairMotor(`${limpar(veiculo.modelo)} ${limpar(veiculo.versao)}`)
 
